@@ -86,7 +86,7 @@ struct SettingsView: View {
                 }
                 .disabled(!internalRunning)
             }
-            Text("Suona il brano selezionato in scaletta come se la workstation avesse premuto Start (si avvia anche con ▶ nella barra in alto o ⌘R). I comandi dalla workstation (note, pedale, Program Change) continuano a funzionare; il suo clock viene ignorato finché premi Ferma.")
+            Text("Suona il brano selezionato in scaletta come se la workstation avesse premuto Start (si avvia anche con ▶ nella barra in alto o ⌘R). I comandi dalla workstation (note, pedale, Program Change) continuano a funzionare; il suo clock viene ignorato finché premi Ferma o Stop (F2).")
                 .font(.caption).foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

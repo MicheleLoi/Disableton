@@ -396,7 +396,7 @@ Il comando **Brano dal Program Change** fa sì che cambiando Combi (o programma)
 | Comando | Che cosa fa |
 |---|---|
 | **Pausa** (E2) | Silenzio **a fine battuta**. Disableton resta a tempo con la workstation e riprende con un tasto di groove o con **Avvia**. |
-| **Stop** (F2 e pulsante **Stop** in alto) | Stop vero: la batteria si ferma, le modifiche fatte nel frattempo vengono applicate, e il successivo **Avvia** parte **nel momento in cui lo premi**. |
+| **Stop** (F2 e pulsante **Stop** in alto) | Stop vero: la batteria si ferma, le modifiche fatte nel frattempo vengono applicate, e il successivo **Avvia** parte **nel momento in cui lo premi**. Spegne anche il clock interno della prova senza workstation: Disableton torna ad ascoltare la workstation. |
 | **Finale** (G2) | Suona il groove «Finale, poi silenzio» del brano e poi si ferma come con Stop. Se il brano non ha un finale, il comando si comporta come **Pausa**. |
 | **Panic** | Emergenza per le note rimaste appese. |
 

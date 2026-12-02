@@ -378,6 +378,14 @@ final class PlaybackControllerTests: XCTestCase {
         XCTAssertEqual(ControlAction(string: "stopNow"), .stopNow)
     }
 
+    func testStopNowCallsHook() {
+        let controller = PlaybackController(songs: []) { _, _ in }
+        var called = false
+        controller.onStopNow = { called = true }
+        controller.perform(.stopNow, now: 0)
+        XCTAssertTrue(called)
+    }
+
     func testStartActionRoundTrip() {
         XCTAssertEqual(ControlAction(string: "start"), .start)
         XCTAssertEqual(ControlAction.start.description, "start")

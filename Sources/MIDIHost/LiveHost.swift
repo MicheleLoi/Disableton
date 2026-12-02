@@ -81,6 +81,11 @@ public final class LiveHost {
         controller.onUnmappedMessage = { [weak self] message in
             self?.lastUnmapped = message
         }
+        // «Stop» (F2 o pulsante STOP) spegne anche il clock interno: si torna ad ascoltare la
+        // workstation. Chiamato con il lock già acquisito.
+        controller.onStopNow = { [weak self] in
+            self?.stopInternalLocked(now: HostClock.nowNanos())
+        }
         connected = try backend.connectSources(matching: inputFilter)
         configureOutput(output, destinationFilter: destinationFilter)
         PerformanceGuard.begin(reason: "Riproduzione groove sincronizzata alla workstation")

@@ -40,6 +40,8 @@ public final class PlaybackController {
     public var onStatusChange: ((PlaybackStatus) -> Void)?
     /// Messaggi non associati ad alcun comando.
     public var onUnmappedMessage: ((MIDIMessage) -> Void)?
+    /// Chiamato dopo uno «Stop» vero (es. per spegnere il clock interno e tornare a quello esterno).
+    public var onStopNow: (() -> Void)?
     /// MIDI Learn: se impostato, il prossimo Note On / CC / Program Change viene passato qui
     /// invece di essere eseguito, e la cattura si disattiva.
     public var learnCapture: ((MIDIMessage) -> Void)?
@@ -164,7 +166,9 @@ public final class PlaybackController {
         case .nextSlot: engine.triggerNextSlot()
         case .previousSlot: engine.triggerPreviousSlot()
         case .stopAtBarEnd: engine.stopAtNextBar()
-        case .stopNow: stopTransport(now: now)
+        case .stopNow:
+            stopTransport(now: now)
+            onStopNow?()
         case .panic: for m in engine.panic() { output(m, now) }
         case .start: startFromCommand(now: now)
         case .intensity: break // comando continuo: gestito in `handle` con il valore del controller
