@@ -42,7 +42,7 @@ Le scelte di progetto sono descritte in [docs/ARCHITETTURA.md](docs/ARCHITETTURA
 
 | Parte | Stato |
 |---|---|
-| Nucleo (`GrooveCore`): file MIDI, groove, clock, motore groove/fill, comandi, libreria, modifica della libreria, MIDI Learn, clock interno per l'ascolto | compila; 77 test superati |
+| Nucleo (`GrooveCore`): file MIDI, groove, clock, motore groove/fill, comandi, libreria, modifica della libreria, MIDI Learn, clock interno per l'ascolto | compila; 79 test superati |
 | Livello MIDI di macOS (`MIDIHost`): ingresso dalla workstation, porta virtuale, thread di generazione | **provato dal vivo** con un Korg Krome via USB: clock, Start/Stop, comandi da tasti, manopole, joystick e pedale |
 | App (`DisabletonApp`, SwiftUI): Preparazione, Comandi, Palco, Impostazioni | **provata su un MacBook Pro Intel con macOS 12 Monterey**; suono verificato con REAPER (SSD 5.5 Free), Analog Lab V e il kit di batteria della workstation |
 | Catena MIDI completa (workstation simulata → Disableton → strumento simulato) | verificata su GitHub a 120 e 87 BPM: note e tempi corretti |
