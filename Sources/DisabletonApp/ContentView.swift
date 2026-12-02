@@ -290,15 +290,25 @@ struct BeatDots: View {
     let unlit: Color
 
     var body: some View {
+        let total = max(1, min(count, 12))
+        // Oltre 6 battiti (es. 12/8, 9/8) i pallini vanno su due righe: 12/8 → 6 + 6.
+        let firstRow = total > 6 ? (total + 1) / 2 : total
+        VStack(alignment: .leading, spacing: size / 3) {
+            row(0..<firstRow)
+            if firstRow < total { row(firstRow..<total) }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(beat.map { "Battito \($0) di \(count)" } ?? "Fermo")
+    }
+
+    private func row(_ range: Range<Int>) -> some View {
         HStack(spacing: size / 2) {
-            ForEach(0..<max(1, min(count, 12)), id: \.self) { i in
+            ForEach(Array(range), id: \.self) { i in
                 Circle()
                     .fill(beat == i + 1 ? lit : unlit)
                     .frame(width: size, height: size)
             }
         }
-        .accessibilityElement()
-        .accessibilityLabel(beat.map { "Battito \($0) di \(count)" } ?? "Fermo")
     }
 }
 #endif
