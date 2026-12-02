@@ -23,7 +23,7 @@ sintetizzatore di macOS, oppure un kit di batteria della workstation stessa.
 - **Intensità.** Volume dei colpi regolabile dal vivo (anche da una manopola); versioni più forti o
   più piano di un groove da salvare o esportare come .mid.
 - **Tre viste.** Preparazione (brani e groove), Comandi (la tastiera con le assegnazioni), Palco
-  (grande, leggibile da lontano).
+  (grande, leggibile da lontano; lo schermo resta acceso e il Mac non va in stop).
 - **Pensata per il palco.** Panic, stop e pausa distinti, annulla (⌘Z) su ogni modifica,
   aggiornamenti automatici, guida nel menu Aiuto, segnalazione dei problemi con il registro allegato.
 
