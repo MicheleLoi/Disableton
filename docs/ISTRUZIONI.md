@@ -163,7 +163,7 @@ Se la batteria si sovrappone a un altro ritmo, o **continua a suonare dopo che D
 
 ## 4. Brani e groove (Preparazione)
 
-La vista **Preparazione** (**⌘1**) ha tre colonne e, sotto, la libreria. Le viste si cambiano dal selettore in alto (**Preparazione / Comandi / Palco**) o dal menu **Vista**.
+La vista **Preparazione** (**⌘1**) ha tre colonne e, sotto, la libreria. Il pulsante **Scarica libreria di groove** scarica nella cartella Download la libreria pronta (pop-rock, soul, funk, jazz): scompattala e importa i file che ti servono con **Importa .mid…**. Le viste si cambiano dal selettore in alto (**Preparazione / Comandi / Palco**) o dal menu **Vista**.
 
 ### La scaletta (colonna a sinistra)
 
@@ -468,6 +468,8 @@ In **Aiuto** trovi anche **Mostra il registro**, che apre nel Finder il file con
 ## Vista Palco
 
 La vista **Palco** (**⌘3**) è una schermata scura da leggere a 2–3 metri: mostra il brano, **SUONA** (il groove in corso), **IN CODA / PROSSIMO** (il cambio che sta per arrivare), la battuta con i puntini dei battiti, il tempo e il brano successivo. Si esce con **Esc** (torna a Preparazione); il pulsante con le frecce in alto a destra (o **⌃⌘F**) attiva lo schermo intero. In Palco restano visibili **Stop** e **PANIC**.
+
+Finché sei in **Palco** lo schermo **non si spegne** e il Mac **non va in stop** per inattività. Tornando a Preparazione o Comandi valgono di nuovo le impostazioni di risparmio energetico di macOS. Chiudere il coperchio del portatile, invece, lo mette comunque in stop.
 
 ---
 

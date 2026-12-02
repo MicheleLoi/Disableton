@@ -1,4 +1,5 @@
 #if canImport(SwiftUI) && os(macOS)
+import AppKit
 import GrooveCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -325,6 +326,12 @@ struct LibraryStrip: View {
                     .lineLimit(1)
                     .fixedSize()
                 Spacer(minLength: 8)
+                Button("Scarica libreria di groove") {
+                    // Solo il download (nel browser, cartella Download): l'importazione resta manuale.
+                    NSWorkspace.shared.open(URL(string: "https://github.com/MicheleLoi/Disableton/releases/latest/download/Libreria-groove.zip")!)
+                }
+                .fixedSize()
+                .help("Scarica Libreria-groove.zip (pop-rock, soul, funk, jazz). Poi scompattalo e importa i file con «Importa .mid…».")
                 Button("Importa .mid…") { showImporter = true }
                     .fixedSize()
             }

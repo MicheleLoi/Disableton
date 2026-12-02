@@ -31,7 +31,24 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var mode: AppMode = .prep {
-        didSet { if mode == .stage, learningTarget != nil { cancelLearn() } }
+        didSet {
+            if mode == .stage, learningTarget != nil { cancelLearn() }
+            updateStageAwake()
+        }
+    }
+    /// In vista Palco lo schermo non si spegne e il Mac non va in stop per inattività.
+    private var stageAwakeActivity: NSObjectProtocol?
+
+    private func updateStageAwake() {
+        if mode == .stage, stageAwakeActivity == nil {
+            stageAwakeActivity = ProcessInfo.processInfo.beginActivity(
+                options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled, .userInitiated],
+                reason: "Vista Palco: schermo sempre acceso")
+            log.log("Palco: schermo sempre acceso")
+        } else if mode != .stage, let activity = stageAwakeActivity {
+            ProcessInfo.processInfo.endActivity(activity)
+            stageAwakeActivity = nil
+        }
     }
     @Published var showSettings = false
     @Published var selectedSongID: UUID? {
