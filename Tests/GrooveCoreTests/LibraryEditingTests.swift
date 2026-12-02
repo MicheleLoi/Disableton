@@ -185,3 +185,23 @@ final class ReloadWhilePlayingTests: XCTestCase {
         XCTAssertEqual(controller.status.songName, "A modificato")   // effettivo allo Stop
     }
 }
+
+final class IntroModeTests: XCTestCase {
+    func testIntroSuggestionAndFix() {
+        XCTAssertEqual(Library.suggestedMode(forGrooveName: "Soul Motown - Intro"), .oneShotNext)
+        XCTAssertEqual(Library.suggestedMode(forGrooveName: "Soul Motown - Fill 1 rullante"), .oneShotReturn)
+        XCTAssertEqual(Library.suggestedMode(forGrooveName: "Soul Motown - Finale"), .oneShotStop)
+        XCTAssertEqual(Library.suggestedMode(forGrooveName: "Soul Motown - Strofa"), .loop)
+        var lib = Library()
+        let intro = GrooveRecord(name: "Summertime intro", fileName: "a.mid", source: .user)
+        let verse = GrooveRecord(name: "Summertime strofa", fileName: "b.mid", source: .user)
+        lib.grooves = [intro, verse]
+        _ = lib.addSong(name: "S")
+        lib.addSlot(toSong: 0, grooveID: intro.id, mode: .oneShotNext)
+        XCTAssertEqual(lib.songs[0].autoStartSlot, 0) // l'intro parte all'avvio
+        lib.addSlot(toSong: 0, grooveID: verse.id)
+        lib.songs[0].slots[0].mode = .loop
+        XCTAssertEqual(lib.fixIntroSlots(), 1)
+        XCTAssertEqual(lib.songs[0].slots.map { $0.mode }, [.oneShotNext, .loop])
+    }
+}

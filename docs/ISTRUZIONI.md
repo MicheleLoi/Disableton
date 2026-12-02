@@ -163,7 +163,7 @@ Se la batteria si sovrappone a un altro ritmo, o **continua a suonare dopo che D
 
 ## 4. Brani e groove (Preparazione)
 
-La vista **Preparazione** (**⌘1**) ha tre colonne e, sotto, la libreria. Il pulsante **Scarica libreria di groove** scarica nella cartella Download la libreria pronta (pop-rock, soul, funk, jazz): scompattala e importa i file che ti servono con **Importa .mid…**. Le viste si cambiano dal selettore in alto (**Preparazione / Comandi / Palco**) o dal menu **Vista**.
+La vista **Preparazione** (**⌘1**) ha tre colonne e, sotto, la libreria. Il pulsante **Scarica libreria di groove…** scarica la libreria pronta (pop-rock, soul, funk, jazz) nella cartella che scegli (proposta: Download) e la mostra nel Finder: scompattala e importa i file che ti servono con **Importa .mid…**. Le viste si cambiano dal selettore in alto (**Preparazione / Comandi / Palco**) o dal menu **Vista**.
 
 ### La scaletta (colonna a sinistra)
 

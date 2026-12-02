@@ -47,13 +47,39 @@ extension Library {
 
     // MARK: - Slot
 
+    /// Comportamento suggerito dal nome del groove: «fill» → fill con ritorno, «finale» → finale,
+    /// «intro» → una volta, poi il successivo; tutti gli altri → ripetuto.
+    public static func suggestedMode(forGrooveName name: String) -> SlotMode {
+        if name.localizedCaseInsensitiveContains("fill") { return .oneShotReturn }
+        if name.localizedCaseInsensitiveContains("finale") { return .oneShotStop }
+        if name.localizedCaseInsensitiveContains("intro") { return .oneShotNext }
+        return .loop
+    }
+
+    /// Corregge gli intro già nei brani rimasti «Ripetuto»: diventano «Una volta, poi il successivo».
+    /// Restituisce quanti ne ha cambiati.
+    @discardableResult
+    public mutating func fixIntroSlots() -> Int {
+        var changed = 0
+        for s in songs.indices {
+            for k in songs[s].slots.indices where songs[s].slots[k].mode == .loop {
+                guard let g = groove(id: songs[s].slots[k].grooveID),
+                      g.name.localizedCaseInsensitiveContains("intro") else { continue }
+                songs[s].slots[k].mode = .oneShotNext
+                changed += 1
+            }
+        }
+        return changed
+    }
+
     @discardableResult
     public mutating func addSlot(toSong songIndex: Int, grooveID: UUID, mode: SlotMode = .loop,
                                  quantize: Quantize = .bar) -> UUID? {
         guard songs.indices.contains(songIndex) else { return nil }
         let slot = SlotRecord(grooveID: grooveID, mode: mode, quantize: quantize)
         songs[songIndex].slots.append(slot)
-        if songs[songIndex].autoStartSlot == nil, mode == .loop, songs[songIndex].slots.count == 1 {
+        if songs[songIndex].autoStartSlot == nil, mode == .loop || mode == .oneShotNext,
+           songs[songIndex].slots.count == 1 {
             songs[songIndex].autoStartSlot = 0
         }
         return slot.id

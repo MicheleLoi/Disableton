@@ -120,7 +120,14 @@ final class AppModel: ObservableObject {
             openError = "Impossibile aprire la libreria: \(error)"
         }
         store = openedStore
-        library = openedStore?.library ?? Library()
+        var loaded = openedStore?.library ?? Library()
+        // Gli intro rimasti «Ripetuto» (versioni precedenti) passano a «Una volta, poi il successivo».
+        let fixedIntros = loaded.fixIntroSlots()
+        if fixedIntros > 0, let store = openedStore {
+            store.library = loaded
+            try? store.save()
+        }
+        library = loaded
         errorMessage = openError
         selectedSongID = library.songs.first?.id
         selectedSlotID = library.songs.first?.slots.dropFirst().first?.id
@@ -474,8 +481,7 @@ final class AppModel: ObservableObject {
     /// Aggiunge un groove in fondo al brano selezionato (fill se il nome contiene "fill").
     func addSlot(grooveID: UUID) {
         guard let s = selectedSongIndex, let record = library.groove(id: grooveID) else { return }
-        let mode: SlotMode = record.name.localizedCaseInsensitiveContains("fill") ? .oneShotReturn
-            : (record.name.localizedCaseInsensitiveContains("finale") ? .oneShotStop : .loop)
+        let mode = Library.suggestedMode(forGrooveName: record.name)
         selectedSlotID = library.addSlot(toSong: s, grooveID: grooveID, mode: mode)
     }
 
@@ -681,6 +687,44 @@ final class AppModel: ObservableObject {
         } catch {
             errorMessage = "Esportazione non riuscita: \(error)"
         }
+    }
+
+    /// Scarica Libreria-groove.zip nella cartella scelta (solo download: l'importazione resta manuale).
+    func downloadGrooveLibrary() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.zip]
+        panel.nameFieldStringValue = "Libreria-groove.zip"
+        panel.message = "Dove salvare la libreria di groove?"
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        guard panel.runModal() == .OK, let destination = panel.url else { return }
+        let source = URL(string: "https://github.com/MicheleLoi/Disableton/releases/latest/download/Libreria-groove.zip")!
+        showNotice("Download della libreria in corso…")
+        URLSession.shared.downloadTask(with: source) { [weak self] temp, response, error in
+            var failure: String?
+            if let error {
+                failure = error.localizedDescription
+            } else if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                failure = "risposta \(http.statusCode) dal server"
+            } else if let temp {
+                do {
+                    if FileManager.default.fileExists(atPath: destination.path) {
+                        try FileManager.default.removeItem(at: destination)
+                    }
+                    try FileManager.default.moveItem(at: temp, to: destination)
+                } catch {
+                    failure = error.localizedDescription
+                }
+            }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let failure {
+                    self.errorMessage = "Download della libreria non riuscito: \(failure)"
+                } else {
+                    self.showNotice("Libreria salvata: \(destination.lastPathComponent). Scompattala e usa «Importa .mid…».")
+                    NSWorkspace.shared.activateFileViewerSelecting([destination])
+                }
+            }
+        }.resume()
     }
 
     /// Intensità dal vivo della batteria (1 = colpi originali).
