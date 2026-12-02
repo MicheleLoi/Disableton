@@ -29,6 +29,15 @@ public struct LiveSnapshot: Equatable {
     public var outputDescription: String
     /// Intensità dal vivo (1 = colpi originali).
     public var intensity: Double = 1
+    /// Unità del metro in vigore (4 = quarti, 8 = ottavi).
+    public var beatUnit: Int = 4
+
+    /// Nei metri composti (6/8, 9/8, 12/8) il battito percepito è la semiminima puntata:
+    /// il suo tempo è 2/3 di quello in quarti mandato dal clock.
+    public var dottedQuarterBPM: Double? {
+        guard beatUnit == 8, beatsPerBar % 3 == 0, let bpm = tempoBPM else { return nil }
+        return bpm * 2 / 3
+    }
 }
 
 /// Motore dal vivo completo: ingresso dalla workstation, uscita verso la porta virtuale / sintetizzatore di
@@ -109,12 +118,10 @@ public final class LiveHost {
         let receiving = internalMode == .none
             && (controller.lastClockTime.map { now > $0 ? now - $0 < 300_000_000 : true } ?? false)
         let bpm = controller.tempoBPM.map { ($0 * 10).rounded() / 10 }
-        let ts = controller.engine.song?.timeSignature ?? .fourFour
-        var beat: Int?
-        if controller.engine.isRunning, let tick = controller.follower.lastSongTick {
-            let beatTicks = ts.ticksPerBeat(ppq: Groove.ppq)
-            beat = (tick % ts.ticksPerBar(ppq: Groove.ppq)) / beatTicks + 1
-        }
+        // Metro in vigore (cambia quando parte il primo groove del brano nuovo) e battito
+        // contato dall'ultimo cambio di metro.
+        let ts = controller.engine.meter
+        let beat = controller.currentBeat
         return LiveSnapshot(status: controller.status,
                             bar: controller.currentBar,
                             beat: beat,
@@ -129,7 +136,8 @@ public final class LiveHost {
                             realtimePriority: realtimeGranted,
                             output: output,
                             outputDescription: outputDescription,
-                            intensity: controller.engine.velocityScale)
+                            intensity: controller.engine.velocityScale,
+                            beatUnit: ts.beatUnit)
     }
 
     // MARK: - Configurazione

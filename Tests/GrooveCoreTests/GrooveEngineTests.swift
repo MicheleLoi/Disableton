@@ -191,3 +191,63 @@ final class GrooveEngineTests: XCTestCase {
         XCTAssertEqual(engine.pendingBoundary, 2880)
     }
 }
+
+/// Cambio di brano con metro diverso mentre suona (es. da 4/4 a 12/8).
+final class MeterChangeTests: XCTestCase {
+    func testSongChangeTo12_8StartsOnOldBarLineAndUsesNewBars() {
+        let four = Groove(name: "q", timeSignature: .fourFour, lengthTicks: bar,
+                          events: [GrooveEvent(tick: 0, kind: .noteOn(note: 36, velocity: 100))])
+        let twelve = TimeSignature(12, 8)
+        let twelveBar = twelve.ticksPerBar(ppq: Groove.ppq) // 5760
+        let ballad = Groove(name: "d", timeSignature: twelve, lengthTicks: twelveBar,
+                            events: [GrooveEvent(tick: 0, kind: .noteOn(note: 38, velocity: 100))])
+        let engine = GrooveEngine()
+        engine.load(song: EngineSong(name: "A", slots: [EngineSlot(name: "q", groove: four)]))
+        engine.transportStarted(at: 0)
+        // 6 battute di 4/4 più un quarto: siamo nella settima battuta.
+        var ev = engine.render(to: 6 * bar + 960)
+        engine.load(song: EngineSong(name: "B", timeSignature: twelve, slots: [EngineSlot(name: "d", groove: ballad)]))
+        ev += engine.render(to: 7 * bar + 3 * twelveBar + 10)
+        let snares = onsets(ev).filter { $0[1] == 38 }.map { $0[0] }
+        // Il nuovo brano parte sulla stanghetta della battuta di 4/4 in corso (tick 26880),
+        // poi le sue battute di 12/8 si contano da lì.
+        XCTAssertEqual(snares, [7 * bar, 7 * bar + twelveBar, 7 * bar + 2 * twelveBar, 7 * bar + 3 * twelveBar])
+        // Un cambio successivo nel nuovo brano cade su una sua stanghetta.
+        XCTAssertEqual(engine.barOrigin, 7 * bar)
+        XCTAssertEqual(engine.barsBeforeOrigin, 7)
+        XCTAssertEqual(engine.meter, twelve)
+    }
+}
+
+final class MeterChangeDisplayTests: XCTestCase {
+    /// Da 12/8 a 4/4 e ritorno: battute numerate di seguito, battito sempre dentro il metro in vigore.
+    func testBarAndBeatStayConsistentAcrossMeterChanges() {
+        let twelve = TimeSignature(12, 8)
+        let g4 = Groove(name: "q", timeSignature: .fourFour, lengthTicks: bar,
+                        events: [GrooveEvent(tick: 0, kind: .noteOn(note: 36, velocity: 100))])
+        let g12 = Groove(name: "d", timeSignature: twelve, lengthTicks: twelve.ticksPerBar(ppq: Groove.ppq),
+                         events: [GrooveEvent(tick: 0, kind: .noteOn(note: 38, velocity: 100))])
+        let songs = [EngineSong(name: "A", timeSignature: twelve, slots: [EngineSlot(name: "d", groove: g12)]),
+                     EngineSong(name: "B", slots: [EngineSlot(name: "q", groove: g4)])]
+        var sent: [(MIDIMessage, UInt64)] = []
+        let controller = PlaybackController(songs: songs) { sent.append(($0, $1)) }
+        let t0: UInt64 = 1_000_000_000
+        controller.handle(.start, at: t0, now: t0)
+        var lastBar = 0
+        for i in 0..<(24 * 40) {
+            let t = t0 + UInt64(i) * clock120
+            controller.handle(.timingClock, at: t, now: t)
+            if i == 24 * 9 { controller.selectSong(1) }      // dentro la 2ª battuta di 12/8 (6 quarti)
+            if i == 24 * 25 { controller.selectSong(0) }     // di nuovo 12/8, a metà di una battuta di 4/4
+            if let bar = controller.currentBar, let beat = controller.currentBeat {
+                XCTAssertGreaterThanOrEqual(bar, lastBar)
+                XCTAssertLessThanOrEqual(bar, lastBar + 1)
+                lastBar = bar
+                XCTAssertTrue((1...controller.engine.meter.beatsPerBar).contains(beat), "battito \(beat)")
+            }
+        }
+        // Il 4/4 è partito sulla stanghetta della battuta di 12/8 (2ª battuta finisce al quarto 12).
+        let kicks = sent.filter { $0.0 == .noteOn(channel: 9, note: 36, velocity: 100) }
+        XCTAssertEqual(Double(kicks.first?.1 ?? 0), Double(t0 + 24 * 12 * clock120), accuracy: 200_000)
+    }
+}

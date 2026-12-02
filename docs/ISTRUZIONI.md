@@ -239,6 +239,12 @@ Se modifichi brani, ordine o groove mentre la batteria suona, il brano in corso 
 
 ---
 
+### Cambiare brano con un metro diverso
+
+Se cambi brano mentre la batteria suona e il nuovo brano ha un altro metro (per esempio da 4/4 a 12/8), il nuovo brano parte sulla stanghetta della battuta in corso e da lì si contano le sue battute: i pallini e i cambi seguono il nuovo metro.
+
+**Il tempo non cambia da solo.** Il clock della workstation conta sempre in quarti (♩). In 6/8, 9/8 e 12/8 il battito che senti è la semiminima puntata (♩.), che vale 2/3 del tempo in quarti: con il clock a 90 BPM il 12/8 «batte» a 60. Per questo, nei metri composti, la barra in alto e la vista Palco mostrano anche **♩.** con il suo valore. Se un brano in 12/8 ti sembra lento o veloce, regola il tempo della workstation per quel brano (es. il tempo salvato nella Combi).
+
 ## 5. SEQ e COMBI sulla workstation
 
 Disableton si comporta in modo diverso a seconda che la workstation mandi o no il messaggio **Start**.

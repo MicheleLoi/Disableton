@@ -150,7 +150,8 @@ struct StatusBar: View {
                 Circle().fill(clockColor(snap)).frame(width: 10, height: 10)
                 Text(clockText(snap)).font(.callout.weight(.semibold)).lineLimit(1).fixedSize()
             }
-            Text(snap?.tempoBPM.map { String(format: "%.1f BPM", $0) } ?? "– BPM")
+            Text((snap?.tempoBPM.map { String(format: "%.1f BPM", $0) } ?? "– BPM")
+                 + (snap?.dottedQuarterBPM.map { String(format: " · ♩. %.0f", $0) } ?? ""))
                 .font(.title3.weight(.bold).monospacedDigit())
                 .lineLimit(1)
                 .fixedSize()

@@ -90,6 +90,15 @@ public final class GrooveEngine {
 
     /// Canale di uscita, 0-based (9 = canale 10).
     public var outputChannel: UInt8
+    /// Metro in vigore per le battute (può differire da `song` finché il nuovo brano non parte).
+    public private(set) var meter: TimeSignature = .fourFour
+    /// Tick da cui si contano le battute del metro in vigore (l'istante dell'ultimo cambio di metro).
+    public private(set) var barOrigin = 0
+    /// Battute già trascorse prima di `barOrigin` (per numerare le battute in modo continuo).
+    public private(set) var barsBeforeOrigin = 0
+    /// Metro del brano appena caricato, da adottare quando il suo primo groove parte.
+    private var pendingMeter: TimeSignature?
+
     /// Intensità dal vivo: le velocity dei colpi vengono moltiplicate per questo fattore.
     public var velocityScale: Double = 1
     public private(set) var song: EngineSong?
@@ -122,6 +131,14 @@ public final class GrooveEngine {
         self.song = song
         armedSlot = nil
         lastLoopSlot = nil
+        if isRunning {
+            // Il metro nuovo vale dal primo groove del brano: fino ad allora si resta sulla
+            // griglia del brano precedente, così il cambio cade sulla sua stanghetta.
+            pendingMeter = song.timeSignature
+        } else {
+            meter = song.timeSignature
+            pendingMeter = nil
+        }
         // A batteria ferma, o in silenzio con il clock che continua (dopo un finale o uno stop
         // in Combi), il nuovo brano aspetta un comando invece di partire da solo.
         guard isRunning, segment != nil else { pending = nil; return }
@@ -183,6 +200,10 @@ public final class GrooveEngine {
     public func transportStarted(at tick: Int) {
         isRunning = true
         finishedEnding = false
+        meter = song?.timeSignature ?? meter
+        pendingMeter = nil
+        barOrigin = 0
+        barsBeforeOrigin = 0
         renderedTo = max(0, tick)
         activeNotes.removeAll()
         pending = nil
@@ -283,6 +304,13 @@ public final class GrooveEngine {
             segment = nil
             return
         }
+        if let newMeter = pendingMeter {
+            // Parte il primo groove del brano nuovo: da qui si contano le sue battute.
+            barsBeforeOrigin += floorDiv(boundary - barOrigin, meter.ticksPerBar(ppq: Groove.ppq))
+            barOrigin = boundary
+            meter = newMeter
+            pendingMeter = nil
+        }
         let slot = song.slots[index]
         if slot.mode == .loop { lastLoopSlot = index }
         segment = Segment(slotIndex: index, groove: slot.groove, mode: slot.mode, start: boundary,
@@ -340,17 +368,17 @@ public final class GrooveEngine {
     }
 
     private func boundary(for quantize: Quantize) -> Int {
-        let ts = song?.timeSignature ?? .fourFour
+        let ts = meter
         func ceilTo(_ step: Int, offset: Int = 0) -> Int {
             offset + ceilDiv(renderedTo - offset, step) * step
         }
         switch quantize {
         case .beat:
-            return ceilTo(ts.ticksPerBeat(ppq: Groove.ppq))
+            return ceilTo(ts.ticksPerBeat(ppq: Groove.ppq), offset: barOrigin)
         case .bar:
-            return ceilTo(ts.ticksPerBar(ppq: Groove.ppq))
+            return ceilTo(ts.ticksPerBar(ppq: Groove.ppq), offset: barOrigin)
         case .grooveEnd:
-            guard let seg = segment else { return ceilTo(ts.ticksPerBar(ppq: Groove.ppq)) }
+            guard let seg = segment else { return ceilTo(ts.ticksPerBar(ppq: Groove.ppq), offset: barOrigin) }
             if let end = seg.end { return max(end, renderedTo) }
             return ceilTo(seg.groove.lengthTicks, offset: seg.start)
         }

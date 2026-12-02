@@ -72,8 +72,16 @@ public final class PlaybackController {
     /// Battuta corrente (1-based) secondo il metro del brano.
     public var currentBar: Int? {
         guard engine.isRunning, let tick = follower.lastSongTick else { return nil }
-        let ts = engine.song?.timeSignature ?? .fourFour
-        return tick / ts.ticksPerBar(ppq: Groove.ppq) + 1
+        let ticksPerBar = engine.meter.ticksPerBar(ppq: Groove.ppq)
+        return engine.barsBeforeOrigin + floorDiv(tick - engine.barOrigin, ticksPerBar) + 1
+    }
+
+    /// Battito corrente nella battuta (1-based) secondo il metro in vigore.
+    public var currentBeat: Int? {
+        guard engine.isRunning, let tick = follower.lastSongTick else { return nil }
+        let ticksPerBar = engine.meter.ticksPerBar(ppq: Groove.ppq)
+        let inBar = (tick - engine.barOrigin) - floorDiv(tick - engine.barOrigin, ticksPerBar) * ticksPerBar
+        return inBar / engine.meter.ticksPerBeat(ppq: Groove.ppq) + 1
     }
 
     /// Sostituisce i brani. Durante l'esecuzione il brano corrente continua invariato e i nuovi
