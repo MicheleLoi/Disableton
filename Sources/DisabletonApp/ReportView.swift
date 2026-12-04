@@ -92,9 +92,9 @@ struct SupportSection: View {
         case .checking:
             Text("Controllo in corso…").foregroundColor(.secondary)
         case .upToDate:
-            Text("Disableton è aggiornato.").foregroundColor(.secondary)
+            Text("\(Updater.appName) è aggiornato.").foregroundColor(.secondary)
         case let .available(release):
-            Button("Installa la versione \(release.version.description) e riavvia") { model.requestInstallUpdate() }
+            Button(Updater.buttonTitle(for: release, detailed: true)) { model.requestInstallUpdate() }
         case let .downloading(release):
             Text("Scarico la versione \(release.version.description)…").foregroundColor(.secondary)
         case let .failed(message):
@@ -112,9 +112,9 @@ struct UpdateBadge: View {
             Button {
                 model.requestInstallUpdate()
             } label: {
-                Label("Aggiorna a \(release.version.description)", systemImage: "arrow.down.circle.fill")
+                Label(Updater.buttonTitle(for: release), systemImage: "arrow.down.circle.fill")
             }
-            .help("Scarica e installa la nuova versione, poi riavvia Disableton")
+            .help("Scarica e installa la nuova versione, poi riavvia \(Updater.appName)")
         } else if case .downloading = model.updateState {
             Text("Aggiornamento in corso…").foregroundColor(.secondary)
         }

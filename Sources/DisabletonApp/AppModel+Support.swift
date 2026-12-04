@@ -163,7 +163,21 @@ extension AppModel {
 
     // MARK: - Aggiornamenti
 
+    var updateConfirmationTitle: String {
+        guard case let .available(release) = updateState,
+              release.isUpgradeToX(from: Updater.currentEdition) else { return "Installare l'aggiornamento?" }
+        return "Upgrade to Disableton X?"
+    }
+
+    var updateConfirmationMessage: String {
+        if case let .available(release) = updateState, release.isUpgradeToX(from: Updater.currentEdition) {
+            return "Disableton verrà sostituito da Disableton X e riavviato. I tuoi groove, brani, comandi e impostazioni vengono conservati. La porta MIDI resta «Disableton», quindi gli ingressi di REAPER restano gli stessi. Ferma la riproduzione prima di installare."
+        }
+        return "\(Updater.appName) si chiuderà e si riaprirà aggiornato. Libreria e impostazioni restano invariate."
+    }
+
     func checkForUpdates(userInitiated: Bool) {
+        guard !confirmInstallUpdate else { return }
         if case .downloading = updateState { return }
         updateState = .checking
         Updater.check { [weak self] state in

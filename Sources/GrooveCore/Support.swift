@@ -34,6 +34,21 @@ public struct AppVersion: Comparable, CustomStringConvertible, Sendable {
     public static func == (a: AppVersion, b: AppVersion) -> Bool { !(a < b) && !(b < a) }
 }
 
+/// Nome commerciale; identità, porta MIDI e cartella della libreria restano gli stessi.
+public enum AppEdition: String, Sendable {
+    case standard
+    case x
+
+    public var displayName: String { self == .x ? "Disableton X" : "Disableton" }
+
+    /// Le app già pubblicate non hanno questa chiave: sono Disableton standard.
+    public static func fromAppMetadata(_ info: [String: Any]) -> AppEdition? {
+        guard let value = info["DisabletonEdition"] else { return .standard }
+        guard let raw = value as? String else { return nil }
+        return AppEdition(rawValue: raw)
+    }
+}
+
 /// Ultima release pubblicata su GitHub (risposta di `/repos/{owner}/{repo}/releases/latest`).
 public struct ReleaseInfo: Equatable, Sendable {
     public var version: AppVersion
@@ -41,6 +56,27 @@ public struct ReleaseInfo: Equatable, Sendable {
     public var notes: String
     public var pageURL: URL?
     public var appZipURL: URL
+
+    /// Le release X hanno il titolo «Disableton X <versione>» e lo stesso archivio Disableton.zip.
+    public var edition: AppEdition {
+        name == "Disableton X" || name.hasPrefix("Disableton X ") ? .x : .standard
+    }
+
+    public func isUpgradeToX(from currentEdition: AppEdition) -> Bool {
+        currentEdition == .standard && edition == .x
+    }
+
+    public func isAvailable(after currentVersion: AppVersion, edition currentEdition: AppEdition) -> Bool {
+        guard currentEdition != .x || edition == .x else { return false }
+        return version > currentVersion
+    }
+
+    /// Un titolo X non basta: anche l'archivio deve dichiarare l'edizione corretta.
+    public func matchesAppMetadata(_ info: [String: Any], bundleIdentifier: String) -> Bool {
+        info["CFBundleIdentifier"] as? String == bundleIdentifier
+            && (info["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init(string:)) == version
+            && AppEdition.fromAppMetadata(info) == edition
+    }
 
     public static let repository = "MicheleLoi/Disableton"
     public static var latestAPIURL: URL {
@@ -50,6 +86,8 @@ public struct ReleaseInfo: Equatable, Sendable {
     /// nil se la risposta non contiene una versione valida o il file dell'app.
     public static func parse(_ data: Data, assetName: String = "Disableton.zip") -> ReleaseInfo? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              object["draft"] as? Bool != true,
+              object["prerelease"] as? Bool != true,
               let tag = object["tag_name"] as? String,
               let version = AppVersion(string: tag),
               let assets = object["assets"] as? [[String: Any]]
