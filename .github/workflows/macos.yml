@@ -166,18 +166,20 @@ jobs:
             dist/disableton-cli.zip
           retention-days: 30
 
-      - name: 13. Pubblica la versione (release "latest")
+      - name: 13. Pubblica Disableton X (release "latest")
         # Si pubblica solo dal branch principale; le modifiche marcate "[nessuna release]" e gli
         # altri branch (es. funzioni in prova) vengono verificati ma non pubblicati.
         if: github.event_name == 'push' && github.ref == 'refs/heads/ccr-900483bd-tiua7z' && !contains(github.event.head_commit.message, '[nessuna release]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=0.1.${{ github.run_number }}
+          VERSION=1.0.${{ github.run_number }}
+          test "$(/usr/libexec/PlistBuddy -c 'Print :DisabletonEdition' dist-x/Disableton.app/Contents/Info.plist)" = x
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist-x/Disableton.app/Contents/Info.plist)" = "$VERSION"
           dist/disableton demo --export "dist/Groove di prova" > /dev/null
           (cd dist && zip -qr Groove-di-prova.zip "Groove di prova")
           python3 scripts/genera-libreria.py "dist/Libreria groove"
           (cd "dist/Libreria groove" && zip -qr ../Libreria-groove.zip .)
           git log -1 --format='%s%n%n%b' | grep -v -E '^(Co-Authored-By|Claude-Session):' > "$RUNNER_TEMP/note.md"
-          gh release create "v$VERSION" dist/Disableton.zip dist/disableton-cli.zip dist/Groove-di-prova.zip dist/Libreria-groove.zip \
-            --title "Disableton $VERSION" --notes-file "$RUNNER_TEMP/note.md" --target "$GITHUB_SHA" --latest
+          gh release create "v$VERSION" dist-x/Disableton.zip dist-x/disableton-cli.zip dist/Groove-di-prova.zip dist/Libreria-groove.zip \
+            --title "Disableton X $VERSION" --notes-file "$RUNNER_TEMP/note.md" --target "$GITHUB_SHA" --latest

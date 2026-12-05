@@ -3,8 +3,8 @@
 Disableton X aggiunge gli strumenti suonati dalla tastiera alla batteria a groove.
 Sostituisce Disableton e conserva identificativo, porta MIDI `Disableton`, brani,
 groove, impostazioni e associazioni esistenti. Michele ha autorizzato il 5 dicembre
-2026 la distribuzione attraverso l'app: prima l'aggiornamento standard di Disableton,
-poi X dopo la conferma dell'installazione del primo passaggio. Il collaudo finale
+2026 la distribuzione attraverso l'app e ha confermato l'installazione dell'aggiornamento
+standard **0.1.76**, autorizzando ora la pubblicazione di X. Il collaudo finale
 con Korg e REAPER avverrà sull'app installata. Vedere [UPGRADE-X.md](UPGRADE-X.md).
 
 ## Canali e split
