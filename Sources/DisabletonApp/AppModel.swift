@@ -861,7 +861,7 @@ final class AppModel: ObservableObject {
         defer { learningTarget = nil }
         guard let target = learningTarget else { return }
         if Updater.currentEdition == .x, library.performance.keyboardRouting.channelSwitch?.matches(message) == true {
-            errorMessage = "Questo CC è già usato per il cambio di canale degli strumenti. Scegli un altro controllo."
+            errorMessage = "Questo CC è già usato per il cambio strumento. Scegli un altro controllo."
             return
         }
         switch target {

@@ -35,7 +35,7 @@ struct KeyboardChannelBar: View {
                 MIDIChannelPicker(title: "Zona alta", channel: model.keyboardBinding(\.upperChannel))
             }
             Spacer()
-            Button("Split e pulsante…") { model.showSettings = true }
+            Button("Split e cambio strumento…") { model.showSettings = true }
         }
         .font(.callout)
         .padding(.horizontal, 16).padding(.vertical, 8)
@@ -75,7 +75,7 @@ struct KeyboardSettingsView: View {
             }
             Divider()
             HStack {
-                Text("Pulsante cambio canale (es. SW1)").font(.subheadline.bold())
+                Text("Cambio strumento").font(.subheadline.bold())
                 Spacer()
                 Button(model.learningTarget == .instrumentChannel ? "Annulla Impara" : "Impara CC") {
                     if model.learningTarget == .instrumentChannel { model.cancelLearn() }
@@ -83,7 +83,7 @@ struct KeyboardSettingsView: View {
                 }.disabled(model.learningTarget != nil && model.learningTarget != .instrumentChannel)
             }.id("instrumentSwitch")
             if model.learningTarget == .instrumentChannel {
-                Text("Premi il pulsante della workstation: verranno letti il numero CC e il canale d'ingresso.")
+                Text("Premi il controllo da assegnare al cambio strumento: verranno letti il numero CC e il canale d'ingresso.")
                     .foregroundColor(.orange)
             }
             if let button = settings.channelSwitch {
@@ -100,15 +100,15 @@ struct KeyboardSettingsView: View {
                     Text("Instant").tag(InstrumentChannelSwitch.Mode.instant)
                 }.pickerStyle(.segmented).frame(width: 250)
                 Text(button.mode == .hold
-                     ? "Premi per richiamare il canale scelto; premi di nuovo per tornare al canale di partenza."
-                     : "Il canale richiamato resta attivo mentre premi; al rilascio torna quello di partenza.")
+                     ? "Premi per passare allo strumento alternativo; premi di nuovo per tornare allo strumento di partenza."
+                     : "Usi lo strumento alternativo mentre tieni premuto; al rilascio torni allo strumento di partenza.")
                     .font(.caption).foregroundColor(.secondary)
-                Text("Si applica solo alla zona bassa. Imposta il pulsante sulla Korg come Momentary: CC alto alla pressione, basso al rilascio. La prova finale verificherà questi messaggi sulla tua tastiera.")
+                Text("Si applica solo alla zona bassa. Il controllo assegnato deve inviare un CC alto alla pressione e basso al rilascio (Momentary).")
                     .font(.caption).foregroundColor(.secondary)
-                Text("Ultimo CC del pulsante: " + (model.snapshot?.lastInstrumentCC ?? "in attesa"))
+                Text("Ultimo CC ricevuto: " + (model.snapshot?.lastInstrumentCC ?? "in attesa"))
                     .font(.caption).monospacedDigit()
                 if button.conflicts(with: model.library.controlMap) {
-                    Text("Questo CC è già assegnato in Comandi: il cambio canale è sospeso. Scegli un altro CC.")
+                    Text("Questo CC è già assegnato in Comandi: il cambio strumento è sospeso. Scegli un altro CC.")
                         .foregroundColor(.orange).font(.caption)
                 }
             } else {

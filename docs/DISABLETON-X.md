@@ -10,7 +10,7 @@ di Michele e la prova finale con Korg e REAPER.
 
 - In Preparazione e Comandi, la barra **Strumenti** contiene il menu
   **Canale MIDI di partenza**, da 1 a 16. **In uso** mostra il canale effettivo,
-  anche quando il pulsante della tastiera ne richiama un altro.
+  anche quando il comando Cambio strumento ne richiama un altro.
 - In **Impostazioni → Tastiera → strumenti in REAPER**, la prima nota suonabile
   è inizialmente **C3 (48)**. Tutte le note inferiori rimangono riservate ai comandi;
   le associazioni e i loro canali d'ingresso non vengono riscritti.
@@ -22,24 +22,29 @@ di Michele e la prova finale con Korg e REAPER.
   deve ascoltare il canale scelto. Per suonare solo il suono software, controllare
   anche il Local Control della Korg secondo la propria configurazione.
 
-## SW1, CC manuale e Impara
+## Cambio strumento
 
-Nelle impostazioni, usare **Imposta CC manualmente** oppure **Impara CC**.
+È un unico comando per passare dallo strumento di partenza a quello alternativo.
+Si scelgono la modalità **Hold** o **Instant** e il CC da assegnare; il comando
+non è legato a un pulsante specifico della tastiera.
+
+In **Impostazioni → Cambio strumento**, usare **Imposta CC manualmente** oppure **Impara CC**.
 Impara legge numero CC e canale d'ingresso; il **Canale richiamato** si sceglie
 nel software (inizialmente 2). L'associazione si può imparare anche da
-**Comandi → Aggiungi comando → Cambio canale strumenti**.
+**Comandi → Aggiungi comando → Cambio strumento (Impara CC)**.
 
 Comportamento confermato da Michele il 5 dicembre 2026:
 
-- **Hold**, predefinito: una pressione richiama il canale scelto; la pressione
-  successiva torna al canale di partenza.
-- **Instant**: canale richiamato mentre si preme, ritorno al rilascio.
-- Con secondo split attivo, il pulsante modifica **solo la zona inferiore**.
+- **Hold**, predefinito: una pressione passa allo strumento alternativo; la pressione
+  successiva torna allo strumento di partenza.
+- **Instant**: si usa lo strumento alternativo mentre si tiene premuto, con ritorno
+  allo strumento di partenza al rilascio.
+- Con secondo split attivo, il cambio strumento riguarda **solo la zona inferiore**.
 
 Il software rileva una pressione quando il CC passa da meno di 64 ad almeno 64.
 Valori alti ripetuti non producono altre pressioni. Per questi comportamenti
-impostare il pulsante della Korg su **Momentary**: valore alto alla pressione,
-basso al rilascio. **Ultimo CC del pulsante** mostra ciò che arriva realmente.
+impostare il controllo assegnato su **Momentary**: valore alto alla pressione,
+basso al rilascio. **Ultimo CC ricevuto** mostra ciò che arriva realmente.
 Questa configurazione va verificata sulla Korg: una configurazione Toggle che
 invia solo uno stato alternato a ogni pressione non identifica il rilascio fisico.
 
@@ -63,7 +68,7 @@ Il pulsante **100%** ripristina la forza originale. Le associazioni si salvano;
 i valori dal vivo ripartono da 100% all'avvio, come l'intensità della batteria.
 
 Ogni canale d'uscita ha il proprio volume: per esempio canale 1, canale 2 richiamato
-da SW1 e canale 3 assegnato alla zona alta. Due zone sullo stesso canale condividono
+dal comando Cambio strumento e canale 3 assegnato alla zona alta. Due zone sullo stesso canale condividono
 il volume. L'intensità e il canale dei groove restano indipendenti.
 
 ## Note tenute, sustain e Panic
@@ -98,6 +103,6 @@ dist/disableton upgrade-selftest --standard dist/Disableton.zip --x dist-x/Disab
 sostituzione su copie temporanee e controlla che i dati di prova restino identici.
 Nessuno dei due richiede o modifica una Korg, REAPER o un'app installata dall'utente.
 
-Prima della distribuzione resta la prova fisica: messaggi reali SW1, Hold/Instant,
+Prima della distribuzione resta la prova fisica: messaggi reali del CC scelto, Hold/Instant,
 suono dei due/tre strumenti in REAPER, sustain durante i cambi e volumi assegnati.
 La firma è quella locale ad hoc già usata dal progetto; non è una notarizzazione Apple.

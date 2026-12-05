@@ -249,7 +249,7 @@ struct OtherControls: View {
                             Button(action.label) { model.learnNew(action: action) }
                         }
                         Divider()
-                        Button("Cambio canale strumenti (Impara CC)") { model.learnInstrumentChannel() }
+                        Button("Cambio strumento (Impara CC)") { model.learnInstrumentChannel() }
                         Divider()
                     }
                     ForEach(ControlAction.menuChoices, id: \.self) { action in
@@ -278,7 +278,7 @@ struct OtherControls: View {
             }
             if model.learningTarget == .instrumentChannel {
                 HStack {
-                    Text("Impara CC: premi il pulsante della workstation per il cambio di canale…")
+                    Text("Impara CC: premi il controllo da assegnare al cambio strumento…")
                     Button("Annulla") { model.cancelLearn() }
                 }.foregroundColor(.orange)
             }

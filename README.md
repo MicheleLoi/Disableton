@@ -1,7 +1,7 @@
 # Disableton
 
 **Disableton X (ramo di sviluppo):** tastiera verso strumenti in REAPER, due zone,
-cambio canale con CC Hold/Instant e volumi indipendenti con MIDI Learn.
+cambio strumento con CC Hold/Instant e volumi indipendenti con MIDI Learn.
 Uso, verifiche e stato della distribuzione: [docs/DISABLETON-X.md](docs/DISABLETON-X.md).
 
 Gestore di groove MIDI di batteria per una **workstation** (sviluppato e provato con un Korg Krome)
