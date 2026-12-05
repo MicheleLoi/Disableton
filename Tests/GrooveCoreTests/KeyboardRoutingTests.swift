@@ -435,13 +435,41 @@ final class KeyboardRoutingTests: XCTestCase {
         XCTAssertEqual(router.route(off(60)).messages, [off(60)])
     }
 
+    func testTransposeByZoneSwitchAndUnsplitKeyboard() {
+        var s = settings(split: true)
+        s.lowerTranspose = 12
+        s.upperTranspose = 7
+        let router = KeyboardRouter(settings: s)
+        XCTAssertEqual(router.route(on(71)).messages, [on(83)])
+        XCTAssertEqual(router.route(on(72)).messages, [on(79, 1)])
+        XCTAssertTrue(router.route(on(121)).messages.isEmpty)
+        _ = router.route(cc(80, 127))
+        XCTAssertEqual(router.route(on(60)).messages, [on(72, 1)])
+        s.splitEnabled = false
+        router.configure(s, controlMap: .default)
+        XCTAssertEqual(router.route(on(80)).messages, [on(92, 1)])
+        XCTAssertEqual(router.route(off(71)).messages, [off(83)])
+        XCTAssertEqual(router.route(off(72)).messages, [off(79, 1)])
+    }
+
+    func testLegacyAndCurrentTransposeSettings() throws {
+        for (json, expected) in [(#"{"upperOctaveDown":true}"#, -12),
+                                 (#"{"upperOctaveDown":false}"#, 0), ("{}", 0),
+                                 (#"{"upperOctaveDown":true,"upperTranspose":7}"#, 7)] {
+            let s = try JSONDecoder().decode(KeyboardRoutingSettings.self, from: Data(json.utf8))
+            XCTAssertEqual(s.upperTranspose, expected)
+            XCTAssertEqual(s.lowerTranspose, 0)
+            XCTAssertEqual(try JSONDecoder().decode(KeyboardRoutingSettings.self, from: JSONEncoder().encode(s)), s)
+        }
+    }
+
     func testUpperOctaveEditsPreserveOriginalReleaseAndPolyPressurePitch() {
         var s = settings(split: true)
-        s.upperOctaveDown = true
+        s.upperTranspose = -12
         let router = KeyboardRouter(settings: s)
         XCTAssertEqual(router.route(on(71)).messages, [on(71)])
         XCTAssertEqual(router.route(on(72)).messages, [on(60, 1)])
-        s.upperOctaveDown = false
+        s.upperTranspose = 0
         router.configure(s, controlMap: .default)
         XCTAssertEqual(router.route(.polyPressure(channel: 0, note: 72, pressure: 30)).messages,
                        [.polyPressure(channel: 1, note: 60, pressure: 30)])

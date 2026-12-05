@@ -17,7 +17,7 @@ con Korg e REAPER avverrà sull'app installata. Vedere [UPGRADE-X.md](UPGRADE-X.
   le associazioni e i loro canali d'ingresso non vengono riscritti.
 - **Attiva secondo split** aggiunge una zona alta da **C5 (72)**. Il punto si può
   spostare. Il canale iniziale della zona bassa è 1, quello della zona alta è 2.
-  Con **Zona alta: un’ottava sotto**, C5 invia C4 allo strumento alto. Il punto di split resta sul tasto fisico scelto. L’opzione è inizialmente disattivata.
+  Con **Trasposizione zona bassa** e **Trasposizione zona alta** scegli da −24 a +24 semitoni. Lo zero mantiene l’intonazione originale. Con −12 nella zona alta, C5 invia C4. Il punto di split resta sul tasto fisico scelto. La zona bassa mantiene la trasposizione durante Cambio strumento e copre tutta la parte suonabile quando lo split è spento.
   I menu delle due zone sono indipendenti. Il secondo split è spento all'inizio.
 - Le note suonabili arrivano subito alla porta MIDI **Disableton**, anche quando
   la batteria è ferma o usa un'uscita diversa. In REAPER, ogni traccia strumento
