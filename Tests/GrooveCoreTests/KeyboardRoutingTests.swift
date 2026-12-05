@@ -418,6 +418,37 @@ final class KeyboardRoutingTests: XCTestCase {
         XCTAssertEqual(router.route(on(62, 0, 1)).messages, [on(62, 1, 1)])
     }
 
+    func testSilentPressCannotReleaseLaterNoteAndSustainStillWorks() {
+        let router = KeyboardRouter()
+        _ = router.route(on(60))
+        _ = router.route(cc(64, 127))
+        router.setIntensity(0, channel: 1)
+        XCTAssertEqual(router.route(off(60)).messages, [off(60)])
+        XCTAssertEqual(router.route(cc(74, 91)).messages, [cc(74, 91)])
+        XCTAssertEqual(router.route(cc(64, 0)).messages, [cc(64, 0)])
+        XCTAssertTrue(router.route(on(60)).messages.isEmpty)
+        router.setIntensity(1, channel: 1)
+        XCTAssertEqual(router.route(on(60)).messages, [on(60)])
+        let silentRelease = router.route(off(60))
+        XCTAssertTrue(silentRelease.messages.isEmpty)
+        XCTAssertFalse(silentRelease.forwardsToCommands)
+        XCTAssertEqual(router.route(off(60)).messages, [off(60)])
+    }
+
+    func testUpperOctaveEditsPreserveOriginalReleaseAndPolyPressurePitch() {
+        var s = settings(split: true)
+        s.upperOctaveDown = true
+        let router = KeyboardRouter(settings: s)
+        XCTAssertEqual(router.route(on(71)).messages, [on(71)])
+        XCTAssertEqual(router.route(on(72)).messages, [on(60, 1)])
+        s.upperOctaveDown = false
+        router.configure(s, controlMap: .default)
+        XCTAssertEqual(router.route(.polyPressure(channel: 0, note: 72, pressure: 30)).messages,
+                       [.polyPressure(channel: 1, note: 60, pressure: 30)])
+        XCTAssertEqual(router.route(off(72)).messages, [off(60, 1)])
+        XCTAssertEqual(router.route(on(72)).messages, [on(72, 1)])
+    }
+
     func testInstrumentVolumeLearnedCCUsesEntireRangeAndDoesNotReachSynth() {
         let map = ControlMap(bindings: [ControlBinding(kind: .controlChange, channel: 4, number: 20, action: .instrumentIntensity(1))])
         let router = KeyboardRouter()
