@@ -70,6 +70,8 @@ Con lo **split attivo**:
 
 - I CC liberi, inclusa la **mod wheel (CC1)**, seguono il canale della **zona alta**.
 - Anche il **pitch bend** riguarda la zona alta e le sue note ancora tenute.
+  Se si modifica lo split o un canale mentre il bend è spostato, il ritorno al centro
+  ripristina anche gli strumenti precedentemente interessati, evitando intonazioni bloccate.
 - Il **sustain (CC64)** riguarda la **zona bassa**, compresi gli strumenti precedenti
   con note ancora tenute o sostenute dopo un Cambio strumento. Non si applica alle
   nuove note della zona alta.

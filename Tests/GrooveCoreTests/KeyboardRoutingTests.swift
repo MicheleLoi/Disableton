@@ -281,6 +281,26 @@ final class KeyboardRoutingTests: XCTestCase {
                        [.pitchBend(channel: 2, value: 8192), .pitchBend(channel: 4, value: 8192)])
     }
 
+    func testCenteringBendAfterSplitOrChannelEditRestoresPreviousInstruments() {
+        var s = settings(); s.upperChannel = 3
+        let router = KeyboardRouter(settings: s)
+        XCTAssertEqual(router.route(.pitchBend(channel: 0, value: 9000)).messages,
+                       [.pitchBend(channel: 0, value: 9000)])
+        s.splitEnabled = true
+        router.configure(s, controlMap: .default)
+        XCTAssertEqual(router.route(.pitchBend(channel: 0, value: 10000)).messages,
+                       [.pitchBend(channel: 2, value: 10000)])
+        XCTAssertEqual(router.route(.pitchBend(channel: 0, value: 8192)).messages,
+                       [.pitchBend(channel: 0, value: 8192), .pitchBend(channel: 2, value: 8192)])
+        XCTAssertEqual(router.route(.pitchBend(channel: 0, value: 9000)).messages,
+                       [.pitchBend(channel: 2, value: 9000)])
+        s.upperChannel = 5
+        router.configure(s, controlMap: .default)
+        XCTAssertEqual(router.route(cc(121, 0)).messages, [cc(121, 0), cc(121, 0, 2), cc(121, 0, 4)])
+        XCTAssertEqual(router.route(.pitchBend(channel: 0, value: 8192)).messages,
+                       [.pitchBend(channel: 4, value: 8192)])
+    }
+
     func testCommandCCConflictIncludesReleaseAndWildcard() {
         let router = KeyboardRouter(settings: settings())
         let map = ControlMap(bindings: [ControlBinding(kind: .controlChange, channel: 1, number: nil, action: .fill)])

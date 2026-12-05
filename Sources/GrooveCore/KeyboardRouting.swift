@@ -98,6 +98,7 @@ public final class KeyboardRouter {
     private var sustainedChannels: [UInt8: Set<UInt8>] = [:]
     private var sustain: [UInt8: UInt8] = [:]
     private var bends: [UInt8: UInt16] = [:]
+    private var bentChannels: [UInt8: Set<UInt8>] = [:]
     private var usedChannels = Set<UInt8>()
 
     public init(settings: KeyboardRoutingSettings = KeyboardRoutingSettings()) {
@@ -152,6 +153,7 @@ public final class KeyboardRouter {
             }
             if !settings.splitEnabled || !isLowerZone, let value = bends[ch] {
                 messages.append(.pitchBend(channel: output, value: value))
+                if value != 8192 { bentChannels[ch, default: []].insert(output) }
             }
             let scaled = UInt8(min(127, max(1, Int((Double(velocity) * (intensities[Int(output) + 1] ?? 1)).rounded()))))
             messages.append(.noteOn(channel: output, note: note, velocity: scaled))
@@ -197,7 +199,7 @@ public final class KeyboardRouter {
             // instrument; sustain belongs to lower voices, including previous ones.
             let channels: Set<UInt8>
             if cc == 64 { channels = sustainDestinations(for: ch) }
-            else if cc == 121 { channels = destinations(for: ch) }
+            else if cc == 121 { channels = destinations(for: ch).union(bentChannels[ch, default: []]) }
             else { channels = [UInt8((settings.splitEnabled ? settings.upperChannel : lowerChannel) - 1)] }
             usedChannels.formUnion(channels)
             if cc == 64 {
@@ -207,11 +209,18 @@ public final class KeyboardRouter {
                 sustain[ch] = nil
                 sustainedChannels[ch] = nil
                 bends[ch] = nil
+                bentChannels[ch] = nil
             }
             return Result(messages: channels.sorted().map { .controlChange(channel: $0, controller: cc, value: value) })
         case let .pitchBend(ch, value):
             bends[ch] = value
-            let channels = pitchBendDestinations(for: ch)
+            var channels = pitchBendDestinations(for: ch)
+            if value == 8192 {
+                // A split/channel edit while bending must not leave the old synth detuned.
+                channels.formUnion(bentChannels.removeValue(forKey: ch) ?? [])
+            } else {
+                bentChannels[ch, default: []].formUnion(channels)
+            }
             usedChannels.formUnion(channels)
             return Result(messages: channels.sorted().map { .pitchBend(channel: $0, value: value) })
         case let .channelPressure(ch, pressure):
@@ -276,7 +285,7 @@ public final class KeyboardRouter {
                          .pitchBend(channel: channel, value: 8192)]
         }
         pressed.removeAll(); sounding.removeAll(); sustainedChannels.removeAll()
-        sustain.removeAll(); bends.removeAll(); usedChannels.removeAll()
+        sustain.removeAll(); bends.removeAll(); bentChannels.removeAll(); usedChannels.removeAll()
         switchActive = false; switchDown = false
         previousSwitchAwaitingRelease = nil
         return messages
