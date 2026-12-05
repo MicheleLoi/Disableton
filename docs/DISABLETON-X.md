@@ -17,6 +17,7 @@ con Korg e REAPER avverrà sull'app installata. Vedere [UPGRADE-X.md](UPGRADE-X.
   le associazioni e i loro canali d'ingresso non vengono riscritti.
 - **Attiva secondo split** aggiunge una zona alta da **C5 (72)**. Il punto si può
   spostare. Il canale iniziale della zona bassa è 1, quello della zona alta è 2.
+  Con **Zona alta: un’ottava sotto**, C5 invia C4 allo strumento alto. Il punto di split resta sul tasto fisico scelto. L’opzione è inizialmente disattivata.
   I menu delle due zone sono indipendenti. Il secondo split è spento all'inizio.
 - Le note suonabili arrivano subito alla porta MIDI **Disableton**, anche quando
   la batteria è ferma o usa un'uscita diversa. In REAPER, ogni traccia strumento
@@ -92,7 +93,7 @@ CC, che appare tra gli altri controlli e può essere reimparata o eliminata.
 Sono disponibili anche i cursori in **Comandi → Volumi degli strumenti** e nelle
 impostazioni della tastiera.
 
-Il funzionamento è quello dell'intensità dei groove: **50–200% della velocity delle
+Al valore **0** il canale ignora i nuovi attacchi. Le note già suonate decadono normalmente e i controlli MIDI continuano a funzionare. I valori **1–127** regolano il **50–200% della velocity delle
 nuove note**, con limite MIDI 1–127; non è il CC7 del mixer di REAPER e non modifica
 il volume di una nota già tenuta. Le manopole usano l'intero intervallo CC 0–127.
 Il pulsante **100%** ripristina la forza originale. Le associazioni si salvano;

@@ -73,6 +73,7 @@ struct KeyboardSettingsView: View {
                 Stepper(value: model.keyboardBinding(\.splitPoint), in: (settings.commandBoundary + 1)...127) {
                     Text("Zona alta da: \(note(settings.splitPoint))")
                 }.frame(maxWidth: 390)
+                Toggle("Zona alta: un’ottava sotto", isOn: model.keyboardBinding(\.upperOctaveDown))
                 MIDIChannelPicker(title: "Canale MIDI zona alta", channel: model.keyboardBinding(\.upperChannel))
             }
             Divider()
@@ -147,8 +148,9 @@ struct InstrumentVolumeControls: View {
                 HStack {
                     Text("Canale \(channel)").frame(width: 85, alignment: .leading)
                     Slider(value: Binding(get: {
-                        log2((model.snapshot?.keyboardIntensities[channel] ?? 1) / 0.5) / 2
-                    }, set: { model.setInstrumentIntensity(0.5 * pow(4, $0), channel: channel) }), in: 0...1)
+                        let factor = model.snapshot?.keyboardIntensities[channel] ?? 1
+                        return factor > 0 ? (64 + 63 * log2(factor)).rounded() : 0
+                    }, set: { model.setInstrumentIntensity(KeyboardRouter.instrumentFactor(UInt8($0.rounded())), channel: channel) }), in: 0...127, step: 1)
                         .frame(maxWidth: 220)
                         .accessibilityLabel("Volume strumento canale \(channel)")
                     Text("\(Int(((model.snapshot?.keyboardIntensities[channel] ?? 1) * 100).rounded()))%")
@@ -158,7 +160,7 @@ struct InstrumentVolumeControls: View {
                         .disabled(model.learningTarget != nil)
                 }
             }
-            Text("Come l'intensità dei groove: 50–200% della forza delle nuove note. Per una manopola usa Comandi → Aggiungi comando → Volume strumento. I volumi sono separati per canale e ripartono da 100% all'avvio.")
+            Text("A zero le nuove note tacciono e i CC restano attivi. Da 1 a 127 regoli la forza delle nuove note dal 50% al 200%. Per una manopola usa Comandi → Aggiungi comando → Volume strumento. I volumi sono separati per canale e ripartono da 100% all'avvio.")
                 .font(.caption).foregroundColor(.secondary)
             if case let .new(.instrumentIntensity(channel))? = model.learningTarget {
                 HStack {
