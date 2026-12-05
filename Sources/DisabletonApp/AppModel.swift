@@ -106,6 +106,7 @@ final class AppModel: ObservableObject {
     enum LearnTarget: Equatable {
         case existing(Int)
         case new(ControlAction)
+        case instrumentChannel
     }
 
     let store: LibraryStore?
@@ -175,7 +176,8 @@ final class AppModel: ObservableObject {
             let newHost = try LiveHost(songs: songs, controlMap: library.controlMap,
                                        outputChannel: library.outputChannel,
                                        settings: p.playbackSettings, inputFilter: p.inputFilter,
-                                       output: p.soundOutput, destinationFilter: p.destinationFilter)
+                                       output: p.soundOutput, destinationFilter: p.destinationFilter,
+                                       keyboardRouting: Updater.currentEdition == .x ? p.keyboardRouting : nil)
             host = newHost
             connectedInputs = newHost.connectedInputs
             engineRunning = true
@@ -244,7 +246,8 @@ final class AppModel: ObservableObject {
         do {
             let songs = try store.engineSongs()
             host.update(songs: songs, controlMap: library.controlMap, outputChannel: library.outputChannel,
-                        settings: library.performance.playbackSettings)
+                        settings: library.performance.playbackSettings,
+                        keyboardRouting: Updater.currentEdition == .x ? library.performance.keyboardRouting : nil)
         } catch {
             errorMessage = "\(error)"
         }
@@ -267,6 +270,45 @@ final class AppModel: ObservableObject {
 
     /// Qualcosa sta suonando (workstation, clock interno o ascolto).
     var isPlaying: Bool { snapshot?.status.transportRunning == true }
+
+    /// Read directly from the host when deciding whether it is safe to restart the app.
+    var isProducingSound: Bool {
+        guard let current = host?.snapshot() else { return false }
+        return current.status.transportRunning || current.keyboardActive
+    }
+
+    var instrumentChannels: [Int] {
+        let k = library.performance.keyboardRouting
+        var channels = [k.lowerChannel]
+        if let button = k.channelSwitch { channels.append(button.targetChannel) }
+        if k.splitEnabled { channels.append(k.upperChannel) }
+        return Array(Set(channels)).sorted()
+    }
+
+    func setInstrumentIntensity(_ value: Double, channel: Int) {
+        host?.setInstrumentIntensity(value, channel: channel)
+        poll()
+    }
+
+    func setInstrumentSwitch(_ binding: InstrumentChannelSwitch?) {
+        if let binding, binding.conflicts(with: library.controlMap) {
+            errorMessage = "CC \(binding.controller) sul canale \(binding.inputChannel) è già assegnato in Comandi. Scegli un altro CC o elimina prima quell'associazione."
+            return
+        }
+        library.performance.keyboardRouting.channelSwitch = binding?.normalized
+    }
+
+    func learnInstrumentChannel() {
+        guard let host else { errorMessage = "Il motore MIDI non è attivo."; return }
+        learningTarget = .instrumentChannel
+        host.learnNextCC { [weak self] message in
+            guard let self, self.learningTarget == .instrumentChannel else { return }
+            let current = self.library.performance.keyboardRouting.channelSwitch
+            self.setInstrumentSwitch(InstrumentChannelSwitch.learn(from: message,
+                targetChannel: current?.targetChannel ?? 2, mode: current?.mode ?? .hold))
+            self.learningTarget = nil
+        }
+    }
 
     func perform(_ action: ControlAction) {
         host?.perform(action)
@@ -355,6 +397,8 @@ final class AppModel: ObservableObject {
             panic()
         case .intensity:
             errorMessage = "L'intensità si regola girando la manopola associata, oppure con il cursore in Impostazioni → Suono della batteria."
+        case .instrumentIntensity:
+            errorMessage = "Il volume dello strumento si regola con la manopola associata o con il cursore nella vista Comandi."
         case .start:
             guard !isPlaying else { return }
             guard snapshot?.clockReceiving == true else {
@@ -787,15 +831,26 @@ final class AppModel: ObservableObject {
             return
         }
         learningTarget = target
-        host.learnNext { message in
-            self.finishLearn(message)
+        let action: ControlAction?
+        switch target {
+        case let .new(a): action = a
+        case let .existing(i): action = library.controlMap.bindings.indices.contains(i) ? library.controlMap.bindings[i].action : nil
+        case .instrumentChannel: action = nil
         }
+        let capture: (MIDIMessage) -> Void = { [weak self] message in self?.finishLearn(message) }
+        if case .instrumentIntensity? = action { host.learnNextCC(capture) }
+        else { host.learnNext(capture) }
     }
 
     private func finishLearn(_ message: MIDIMessage) {
         defer { learningTarget = nil }
         guard let target = learningTarget else { return }
+        if Updater.currentEdition == .x, library.performance.keyboardRouting.channelSwitch?.matches(message) == true {
+            errorMessage = "Questo CC è già usato per il cambio di canale degli strumenti. Scegli un altro controllo."
+            return
+        }
         switch target {
+        case .instrumentChannel: return
         case let .existing(index):
             guard library.controlMap.bindings.indices.contains(index),
                   let binding = ControlBinding.learn(from: message, action: library.controlMap.bindings[index].action)

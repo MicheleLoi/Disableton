@@ -25,6 +25,10 @@ struct CommandsView: View {
                     KeyLegend()
                     Divider()
                     OtherControls()
+                    if Updater.currentEdition == .x {
+                        Divider()
+                        InstrumentVolumeControls()
+                    }
                 }
                 .padding(20)
             }
@@ -178,6 +182,7 @@ struct KeyButton: View {
         case .panic: return "PANIC"
         case .start: return "AVVIA"
         case .intensity: return "INT"
+        case .instrumentIntensity: return "VOL"
         case let .selectSong(i): return "B\(i + 1)"
         case .selectSongFromProgram: return "PC"
         }
@@ -223,6 +228,15 @@ struct OtherControls: View {
                 Text("Altri controlli").font(.headline)
                 Spacer()
                 Menu {
+                    if Updater.currentEdition == .x {
+                        ForEach(model.instrumentChannels, id: \.self) { channel in
+                            let action = ControlAction.instrumentIntensity(channel)
+                            Button(action.label) { model.learnNew(action: action) }
+                        }
+                        Divider()
+                        Button("Cambio canale strumenti (Impara CC)") { model.learnInstrumentChannel() }
+                        Divider()
+                    }
                     ForEach(ControlAction.menuChoices, id: \.self) { action in
                         Button(action.label) { model.learnNew(action: action) }
                     }
@@ -246,6 +260,12 @@ struct OtherControls: View {
                 }
                 .padding(10)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.2)))
+            }
+            if model.learningTarget == .instrumentChannel {
+                HStack {
+                    Text("Impara CC: premi il pulsante della workstation per il cambio di canale…")
+                    Button("Annulla") { model.cancelLearn() }
+                }.foregroundColor(.orange)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10)], alignment: .leading, spacing: 10) {
                 ForEach(entries, id: \.offset) { index, binding in

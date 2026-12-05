@@ -22,6 +22,10 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     kromeSection
+                    if Updater.currentEdition == .x {
+                        Divider()
+                        KeyboardSettingsView()
+                    }
                     Divider()
                     clockSection
                     Divider()

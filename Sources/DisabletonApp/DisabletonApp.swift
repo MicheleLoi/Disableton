@@ -85,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// ⌘Q mentre suona: chiede conferma.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let model = AppModel.shared, model.isPlaying else { return .terminateNow }
+        guard let model = AppModel.shared, model.isProducingSound else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "\(Updater.appName) sta suonando"
         alert.informativeText = "Chiudendo l'app la batteria si ferma subito. Chiudere comunque?"

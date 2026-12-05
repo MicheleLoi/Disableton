@@ -13,6 +13,7 @@ struct ContentView: View {
             if model.mode != .stage {
                 ModeBar()
                 StatusBar()
+                if Updater.currentEdition == .x { KeyboardChannelBar() }
             }
             Group {
                 switch model.mode {

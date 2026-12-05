@@ -1,0 +1,170 @@
+#if canImport(SwiftUI) && os(macOS)
+import GrooveCore
+import SwiftUI
+
+extension AppModel {
+    func keyboardBinding<T>(_ key: WritableKeyPath<KeyboardRoutingSettings, T>) -> Binding<T> {
+        Binding(get: { self.library.performance.keyboardRouting[keyPath: key] }, set: { value in
+            var settings = self.library.performance.keyboardRouting
+            settings[keyPath: key] = value
+            self.library.performance.keyboardRouting = settings.normalized
+        })
+    }
+}
+
+struct MIDIChannelPicker: View {
+    let title: String
+    @Binding var channel: Int
+    var body: some View {
+        Picker(title, selection: $channel) {
+            ForEach(1...16, id: \.self) { Text("\($0)").tag($0) }
+        }.frame(maxWidth: 250)
+    }
+}
+
+/// Always visible while preparing or assigning controls; no need to reopen Settings to choose a synth.
+struct KeyboardChannelBar: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        HStack(spacing: 16) {
+            Text("Strumenti").font(.headline)
+            MIDIChannelPicker(title: "Canale MIDI di partenza", channel: model.keyboardBinding(\.lowerChannel))
+            Text("In uso: \(model.snapshot?.keyboardChannel ?? model.library.performance.keyboardRouting.lowerChannel)")
+                .monospacedDigit()
+            if model.library.performance.keyboardRouting.splitEnabled {
+                MIDIChannelPicker(title: "Zona alta", channel: model.keyboardBinding(\.upperChannel))
+            }
+            Spacer()
+            Button("Split e pulsante…") { model.showSettings = true }
+        }
+        .font(.callout)
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(Color.accentColor.opacity(0.06))
+    }
+}
+
+struct KeyboardSettingsView: View {
+    @EnvironmentObject var model: AppModel
+    private var settings: KeyboardRoutingSettings { model.library.performance.keyboardRouting }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Tastiera → strumenti in REAPER").font(.headline)
+            Text("Ingresso in REAPER: Disableton. Ogni strumento ascolta il proprio canale MIDI; la tastiera funziona anche con batteria ferma.")
+                .font(.caption).foregroundColor(.secondary)
+            Stepper(value: model.keyboardBinding(\.commandBoundary), in: 0...126) {
+                Text("Prima nota suonabile: \(note(settings.commandBoundary))")
+            }.frame(maxWidth: 390)
+            Text("Le note inferiori restano riservate ai comandi e non arrivano agli strumenti.")
+                .font(.caption).foregroundColor(.secondary)
+            MIDIChannelPicker(title: "Canale MIDI di partenza", channel: model.keyboardBinding(\.lowerChannel))
+            HStack {
+                Button(settings.splitEnabled ? "Disattiva secondo split" : "Attiva secondo split") {
+                    model.keyboardBinding(\.splitEnabled).wrappedValue.toggle()
+                }
+                if settings.splitEnabled {
+                    Text("Zona bassa: \(note(settings.commandBoundary)) – \(note(settings.splitPoint - 1))")
+                        .font(.caption)
+                }
+            }
+            if settings.splitEnabled {
+                Stepper(value: model.keyboardBinding(\.splitPoint), in: (settings.commandBoundary + 1)...127) {
+                    Text("Zona alta da: \(note(settings.splitPoint))")
+                }.frame(maxWidth: 390)
+                MIDIChannelPicker(title: "Canale MIDI zona alta", channel: model.keyboardBinding(\.upperChannel))
+            }
+            Divider()
+            HStack {
+                Text("Pulsante cambio canale (es. SW1)").font(.subheadline.bold())
+                Spacer()
+                Button(model.learningTarget == .instrumentChannel ? "Annulla Impara" : "Impara CC") {
+                    if model.learningTarget == .instrumentChannel { model.cancelLearn() }
+                    else { model.learnInstrumentChannel() }
+                }.disabled(model.learningTarget != nil && model.learningTarget != .instrumentChannel)
+            }
+            if model.learningTarget == .instrumentChannel {
+                Text("Premi il pulsante della workstation: verranno letti il numero CC e il canale d'ingresso.")
+                    .foregroundColor(.orange)
+            }
+            if let button = settings.channelSwitch {
+                HStack {
+                    Picker("CC", selection: switchBinding(\.controller)) {
+                        ForEach(0...127, id: \.self) { Text("\($0)").tag($0) }
+                    }.frame(width: 150)
+                    MIDIChannelPicker(title: "Canale d'ingresso", channel: switchBinding(\.inputChannel))
+                    Button("Rimuovi") { model.setInstrumentSwitch(nil) }
+                }
+                MIDIChannelPicker(title: "Canale richiamato", channel: switchBinding(\.targetChannel))
+                Picker("Modalità", selection: switchBinding(\.mode)) {
+                    Text("Hold").tag(InstrumentChannelSwitch.Mode.hold)
+                    Text("Instant").tag(InstrumentChannelSwitch.Mode.instant)
+                }.pickerStyle(.segmented).frame(width: 250)
+                Text(button.mode == .hold
+                     ? "Premi per richiamare il canale scelto; premi di nuovo per tornare al canale di partenza."
+                     : "Il canale richiamato resta attivo mentre premi; al rilascio torna quello di partenza.")
+                    .font(.caption).foregroundColor(.secondary)
+                Text("Si applica solo alla zona bassa. Imposta il pulsante sulla Korg come Momentary: CC alto alla pressione, basso al rilascio. La prova finale verificherà questi messaggi sulla tua tastiera.")
+                    .font(.caption).foregroundColor(.secondary)
+                Text("Ultimo CC del pulsante: " + (model.snapshot?.lastInstrumentCC ?? "in attesa"))
+                    .font(.caption).monospacedDigit()
+                if button.conflicts(with: model.library.controlMap) {
+                    Text("Questo CC è già assegnato in Comandi: il cambio canale è sospeso. Scegli un altro CC.")
+                        .foregroundColor(.orange).font(.caption)
+                }
+            } else {
+                Button("Imposta CC manualmente") { model.setInstrumentSwitch(InstrumentChannelSwitch()) }
+            }
+            if model.instrumentChannels.contains(model.library.outputChannel), model.library.performance.soundOutput == .virtualPort {
+                Text("Uno strumento e la batteria usano lo stesso canale MIDI: in REAPER le loro note arriveranno allo stesso ingresso. Puoi scegliere canali diversi.")
+                    .font(.caption).foregroundColor(.orange)
+            }
+            Divider()
+            InstrumentVolumeControls()
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .onDisappear { if model.learningTarget == .instrumentChannel { model.cancelLearn() } }
+    }
+
+    private func note(_ value: Int) -> String { "\(NoteName.korg(UInt8(value))) (\(value))" }
+
+    private func switchBinding<T>(_ key: WritableKeyPath<InstrumentChannelSwitch, T>) -> Binding<T> {
+        Binding(get: { (settings.channelSwitch ?? InstrumentChannelSwitch())[keyPath: key] }, set: { value in
+            var next = settings.channelSwitch ?? InstrumentChannelSwitch()
+            next[keyPath: key] = value
+            model.setInstrumentSwitch(next)
+        })
+    }
+}
+
+struct InstrumentVolumeControls: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Volumi degli strumenti").font(.headline)
+            ForEach(model.instrumentChannels, id: \.self) { channel in
+                HStack {
+                    Text("Canale \(channel)").frame(width: 85, alignment: .leading)
+                    Slider(value: Binding(get: {
+                        log2((model.snapshot?.keyboardIntensities[channel] ?? 1) / 0.5) / 2
+                    }, set: { model.setInstrumentIntensity(0.5 * pow(4, $0), channel: channel) }), in: 0...1)
+                        .frame(maxWidth: 220)
+                        .accessibilityLabel("Volume strumento canale \(channel)")
+                    Text("\(Int(((model.snapshot?.keyboardIntensities[channel] ?? 1) * 100).rounded()))%")
+                        .monospacedDigit().frame(width: 50)
+                    Button("100%") { model.setInstrumentIntensity(1, channel: channel) }
+                    Button("Impara") { model.learnNew(action: .instrumentIntensity(channel)) }
+                        .disabled(model.learningTarget != nil)
+                }
+            }
+            Text("Come l'intensità dei groove: 50–200% della forza delle nuove note. Per una manopola usa Comandi → Aggiungi comando → Volume strumento. I volumi sono separati per canale e ripartono da 100% all'avvio.")
+                .font(.caption).foregroundColor(.secondary)
+            if case let .new(.instrumentIntensity(channel))? = model.learningTarget {
+                HStack {
+                    Text("Gira la manopola per il volume del canale \(channel)…").foregroundColor(.orange)
+                    Button("Annulla") { model.cancelLearn() }
+                }
+            }
+        }
+    }
+}
+#endif

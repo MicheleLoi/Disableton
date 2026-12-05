@@ -1,0 +1,240 @@
+import Foundation
+
+/// Channels in saved settings and the UI are 1-based; MIDIMessage channels are 0-based.
+public struct KeyboardRoutingSettings: Codable, Equatable, Sendable {
+    public var commandBoundary: Int = 48
+    public var splitEnabled: Bool = false
+    public var splitPoint: Int = 72
+    public var lowerChannel: Int = 1
+    public var upperChannel: Int = 2
+    public var channelSwitch: InstrumentChannelSwitch?
+
+    public init() {}
+
+    public var normalized: Self {
+        var result = self
+        result.commandBoundary = min(126, max(0, commandBoundary))
+        result.splitPoint = min(127, max(result.commandBoundary + 1, splitPoint))
+        result.lowerChannel = min(16, max(1, lowerChannel))
+        result.upperChannel = min(16, max(1, upperChannel))
+        result.channelSwitch = channelSwitch?.normalized
+        return result
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case commandBoundary, splitEnabled, splitPoint, lowerChannel, upperChannel, channelSwitch
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        commandBoundary = try c.decodeIfPresent(Int.self, forKey: .commandBoundary) ?? 48
+        splitEnabled = try c.decodeIfPresent(Bool.self, forKey: .splitEnabled) ?? false
+        splitPoint = try c.decodeIfPresent(Int.self, forKey: .splitPoint) ?? 72
+        lowerChannel = try c.decodeIfPresent(Int.self, forKey: .lowerChannel) ?? 1
+        upperChannel = try c.decodeIfPresent(Int.self, forKey: .upperChannel) ?? 2
+        channelSwitch = try c.decodeIfPresent(InstrumentChannelSwitch.self, forKey: .channelSwitch)
+        self = normalized
+    }
+}
+
+public struct InstrumentChannelSwitch: Codable, Equatable, Sendable {
+    public enum Mode: String, Codable, CaseIterable, Sendable { case hold, instant }
+    public var inputChannel: Int
+    public var controller: Int
+    public var targetChannel: Int
+    public var mode: Mode
+
+    public init(inputChannel: Int = 1, controller: Int = 80, targetChannel: Int = 2,
+                mode: Mode = .hold) {
+        self.inputChannel = inputChannel
+        self.controller = controller
+        self.targetChannel = targetChannel
+        self.mode = mode
+    }
+
+    public var normalized: Self {
+        Self(inputChannel: min(16, max(1, inputChannel)), controller: min(127, max(0, controller)),
+             targetChannel: min(16, max(1, targetChannel)), mode: mode)
+    }
+
+    /// Old drum bindings keep priority, including CC releases and wildcard bindings.
+    public func conflicts(with map: ControlMap) -> Bool {
+        map.bindings.contains {
+            $0.kind == .controlChange && $0.channel == inputChannel
+                && ($0.number == nil || $0.number == controller)
+        }
+    }
+
+    public func matches(_ message: MIDIMessage) -> Bool {
+        guard case let .controlChange(ch, cc, _) = message else { return false }
+        return Int(ch) + 1 == inputChannel && Int(cc) == controller
+    }
+
+    public static func learn(from message: MIDIMessage, targetChannel: Int = 2,
+                             mode: Mode = .hold) -> Self? {
+        guard case let .controlChange(ch, cc, _) = message else { return nil }
+        return Self(inputChannel: Int(ch) + 1, controller: Int(cc), targetChannel: targetChannel, mode: mode)
+    }
+}
+
+/// Live keyboard routing, independent of the drum transport. Serialize calls in the host.
+public final class KeyboardRouter {
+    public struct Result {
+        public var messages: [MIDIMessage] = []
+        public var forwardsToCommands = false
+    }
+
+    private struct Note: Hashable { var channel: UInt8; var number: UInt8 }
+    private struct Voice { var output: UInt8? }
+    public private(set) var settings: KeyboardRoutingSettings
+    public private(set) var switchActive = false
+    public private(set) var lastSwitchMessage: MIDIMessage?
+    public private(set) var intensities: [Int: Double] = [:]
+    private var switchDown = false
+    // Keep every press, even a command note: changing a split cannot retarget its release.
+    private var pressed: [Note: [Voice]] = [:]
+    private var sounding: [Note: Int] = [:]
+    private var sustainedChannels: [UInt8: Set<UInt8>] = [:]
+    private var sustain: [UInt8: UInt8] = [:]
+    private var bends: [UInt8: UInt16] = [:]
+    private var usedChannels = Set<UInt8>()
+
+    public init(settings: KeyboardRoutingSettings = KeyboardRoutingSettings()) {
+        self.settings = settings.normalized
+    }
+
+    public var lowerChannel: Int {
+        switchActive ? (settings.channelSwitch?.targetChannel ?? settings.lowerChannel) : settings.lowerChannel
+    }
+
+    public var hasActiveNotes: Bool {
+        !sounding.isEmpty || sustainedChannels.values.contains { !$0.isEmpty }
+    }
+
+    public func setIntensity(_ factor: Double, channel: Int) {
+        guard (1...16).contains(channel), factor.isFinite else { return }
+        intensities[channel] = min(2, max(0.5, factor))
+    }
+
+    public func configure(_ newSettings: KeyboardRoutingSettings, controlMap: ControlMap) {
+        let next = newSettings.normalized
+        if next.lowerChannel != settings.lowerChannel || next.channelSwitch != settings.channelSwitch
+            || next.channelSwitch?.conflicts(with: controlMap) == true {
+            switchActive = false
+            switchDown = false
+        }
+        settings = next
+    }
+
+    public func route(_ message: MIDIMessage, controlMap: ControlMap = .default) -> Result {
+        switch message {
+        case let .noteOn(ch, note, velocity) where velocity > 0:
+            let input = Note(channel: ch, number: note)
+            guard Int(note) >= settings.commandBoundary else {
+                pressed[input, default: []].append(Voice(output: nil))
+                return Result(forwardsToCommands: true)
+            }
+            let output = UInt8((settings.splitEnabled && Int(note) >= settings.splitPoint
+                               ? settings.upperChannel : lowerChannel) - 1)
+            pressed[input, default: []].append(Voice(output: output))
+            sounding[Note(channel: output, number: note), default: 0] += 1
+            usedChannels.insert(output)
+            var messages: [MIDIMessage] = []
+            if let value = sustain[ch], value >= 64,
+               !sustainedChannels[ch, default: []].contains(output) {
+                messages.append(.controlChange(channel: output, controller: 64, value: value))
+                sustainedChannels[ch, default: []].insert(output)
+            }
+            if let value = bends[ch] { messages.append(.pitchBend(channel: output, value: value)) }
+            let scaled = UInt8(min(127, max(1, Int((Double(velocity) * (intensities[Int(output) + 1] ?? 1)).rounded()))))
+            messages.append(.noteOn(channel: output, note: note, velocity: scaled))
+            return Result(messages: messages)
+        case let .noteOff(ch, note, velocity), let .noteOn(ch, note, velocity):
+            let input = Note(channel: ch, number: note)
+            guard var voices = pressed[input], !voices.isEmpty else { return Result() }
+            let voice = voices.removeFirst()
+            pressed[input] = voices.isEmpty ? nil : voices
+            guard let output = voice.output else { return Result(forwardsToCommands: true) }
+            let destination = Note(channel: output, number: note)
+            let count = max(0, (sounding[destination] ?? 1) - 1)
+            sounding[destination] = count == 0 ? nil : count
+            return Result(messages: count == 0 ? [.noteOff(channel: output, note: note, velocity: velocity)] : [])
+        case let .polyPressure(ch, note, pressure):
+            let channels = Set(pressed[Note(channel: ch, number: note), default: []].compactMap { $0.output })
+            return Result(messages: channels.sorted().map { .polyPressure(channel: $0, note: note, pressure: pressure) })
+        case let .controlChange(ch, cc, value):
+            if let output = controlMap.instrumentIntensityChannel(for: message) {
+                setIntensity(ControlAction.intensityFactor(controllerValue: value), channel: output)
+                return Result()
+            }
+            if controlMap.bindings.contains(where: {
+                $0.kind == .controlChange && $0.channel == Int(ch) + 1 && ($0.number == nil || $0.number == Int(cc))
+            }) {
+                if settings.channelSwitch?.matches(message) == true { switchActive = false; switchDown = false }
+                return Result(forwardsToCommands: true)
+            }
+            if let binding = settings.channelSwitch, binding.matches(message) {
+                lastSwitchMessage = message
+                let down = value >= 64
+                if binding.mode == .instant { switchActive = down }
+                else if down && !switchDown { switchActive.toggle() }
+                switchDown = down
+                return Result()
+            }
+            if cc == 120 || cc == 123 { return Result(messages: panic()) }
+            let channels = destinations(for: ch)
+            usedChannels.formUnion(channels)
+            if cc == 64 {
+                sustain[ch] = value
+                sustainedChannels[ch] = value >= 64 ? channels : nil
+            } else if cc == 121 {
+                sustain[ch] = nil
+                sustainedChannels[ch] = nil
+                bends[ch] = nil
+            }
+            return Result(messages: channels.sorted().map { .controlChange(channel: $0, controller: cc, value: value) })
+        case let .pitchBend(ch, value):
+            bends[ch] = value
+            let channels = destinations(for: ch)
+            usedChannels.formUnion(channels)
+            return Result(messages: channels.sorted().map { .pitchBend(channel: $0, value: value) })
+        case let .channelPressure(ch, pressure):
+            let channels = destinations(for: ch)
+            usedChannels.formUnion(channels)
+            return Result(messages: channels.sorted().map { .channelPressure(channel: $0, pressure: pressure) })
+        case .systemReset:
+            return Result(messages: panic(), forwardsToCommands: true)
+        case .programChange, .timingClock, .start, .stop, .continuePlayback, .songPosition, .songSelect:
+            // Program Change retains existing drum commands, never selects keyboard instruments.
+            return Result(forwardsToCommands: true)
+        default:
+            return Result()
+        }
+    }
+
+    private func destinations(for inputChannel: UInt8) -> Set<UInt8> {
+        var channels: Set<UInt8> = [UInt8(lowerChannel - 1)]
+        if settings.splitEnabled { channels.insert(UInt8(settings.upperChannel - 1)) }
+        for (note, voices) in pressed where note.channel == inputChannel {
+            channels.formUnion(voices.compactMap { $0.output })
+        }
+        channels.formUnion(sustainedChannels[inputChannel, default: []])
+        return channels
+    }
+
+    /// Release every output used by the keyboard. Called for Panic, disconnection and shutdown.
+    public func panic() -> [MIDIMessage] {
+        var messages = sounding.keys.sorted {
+            $0.channel == $1.channel ? $0.number < $1.number : $0.channel < $1.channel
+        }.map { MIDIMessage.noteOff(channel: $0.channel, note: $0.number, velocity: 0) }
+        for channel in usedChannels.sorted() {
+            messages += [.controlChange(channel: channel, controller: 64, value: 0),
+                         .controlChange(channel: channel, controller: 123, value: 0),
+                         .pitchBend(channel: channel, value: 8192)]
+        }
+        pressed.removeAll(); sounding.removeAll(); sustainedChannels.removeAll()
+        sustain.removeAll(); bends.removeAll(); usedChannels.removeAll()
+        switchActive = false; switchDown = false
+        return messages
+    }
+}

@@ -207,8 +207,8 @@ extension AppModel {
 
     func installUpdate() {
         guard case let .available(release) = updateState else { return }
-        if snapshot?.status.transportRunning == true {
-            errorMessage = "Ferma prima la workstation (o il clock interno): l'aggiornamento riavvia l'app."
+        if isProducingSound {
+            errorMessage = "Ferma la batteria e rilascia tasti e sustain degli strumenti: l'aggiornamento riavvia l'app."
             return
         }
         guard Updater.canSelfInstall else {
@@ -218,7 +218,7 @@ extension AppModel {
         }
         updateState = .downloading(release)
         log.log("Download dell'aggiornamento \(release.version)")
-        Updater.downloadAndInstall(release, canInstall: { [weak self] in self?.isPlaying != true },
+        Updater.downloadAndInstall(release, canInstall: { [weak self] in self?.isProducingSound == false },
                                    log: { [weak self] in self?.log.log($0) }) { [weak self] message in
             self?.updateState = .failed(message)
             self?.errorMessage = message

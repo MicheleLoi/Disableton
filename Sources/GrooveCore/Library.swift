@@ -149,20 +149,22 @@ public struct PerformanceSettings: Codable, Equatable, Sendable {
     public var destinationFilter: String?
     /// Tempo del clock interno (prove senza workstation e ascolto).
     public var internalBPM: Double
+    public var keyboardRouting: KeyboardRoutingSettings
 
     public init(inputFilter: String? = nil, latencyMs: Double = 0, lookaheadMs: Double = 2,
                 soundOutput: SoundOutput = .virtualPort, destinationFilter: String? = nil,
-                internalBPM: Double = 120) {
+                internalBPM: Double = 120, keyboardRouting: KeyboardRoutingSettings = KeyboardRoutingSettings()) {
         self.inputFilter = inputFilter
         self.latencyMs = latencyMs
         self.lookaheadMs = lookaheadMs
         self.soundOutput = soundOutput
         self.destinationFilter = destinationFilter
         self.internalBPM = internalBPM
+        self.keyboardRouting = keyboardRouting
     }
 
     enum CodingKeys: String, CodingKey {
-        case inputFilter, latencyMs, lookaheadMs, soundOutput, destinationFilter, internalBPM
+        case inputFilter, latencyMs, lookaheadMs, soundOutput, destinationFilter, internalBPM, keyboardRouting
     }
 
     public init(from decoder: Decoder) throws {
@@ -173,6 +175,7 @@ public struct PerformanceSettings: Codable, Equatable, Sendable {
         soundOutput = try c.decodeIfPresent(SoundOutput.self, forKey: .soundOutput) ?? .virtualPort
         destinationFilter = try c.decodeIfPresent(String.self, forKey: .destinationFilter)
         internalBPM = try c.decodeIfPresent(Double.self, forKey: .internalBPM) ?? 120
+        keyboardRouting = try c.decodeIfPresent(KeyboardRoutingSettings.self, forKey: .keyboardRouting) ?? KeyboardRoutingSettings()
     }
 
     public var playbackSettings: PlaybackController.Settings {
