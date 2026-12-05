@@ -120,9 +120,15 @@ jobs:
           export DISABLETON_AUTOMATION=1
           export DISABLETON_ROUTING_DEMO=1
           mkdir -p "$RUNNER_TEMP/schermate-x"
-          for MODE in prep commands stage settings; do
+          for MODE in prep commands stage settings keyboard switch volumes; do
             if [ "$MODE" = settings ]; then
               DISABLETON_MODE=prep DISABLETON_SETTINGS=1 dist-x/Disableton.app/Contents/MacOS/Disableton &
+            elif [ "$MODE" = keyboard ]; then
+              DISABLETON_MODE=prep DISABLETON_SETTINGS=1 DISABLETON_CAPTURE_ANCHOR=keyboardRouting dist-x/Disableton.app/Contents/MacOS/Disableton &
+            elif [ "$MODE" = switch ]; then
+              DISABLETON_MODE=prep DISABLETON_SETTINGS=1 DISABLETON_CAPTURE_ANCHOR=instrumentSwitch dist-x/Disableton.app/Contents/MacOS/Disableton &
+            elif [ "$MODE" = volumes ]; then
+              DISABLETON_MODE=commands DISABLETON_CAPTURE_ANCHOR=instrumentVolumes dist-x/Disableton.app/Contents/MacOS/Disableton &
             else
               DISABLETON_MODE=$MODE dist-x/Disableton.app/Contents/MacOS/Disableton &
             fi

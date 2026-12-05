@@ -19,24 +19,34 @@ struct SettingsView: View {
             }
             .padding(20)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    kromeSection
-                    if Updater.currentEdition == .x {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        kromeSection
+                        if Updater.currentEdition == .x {
+                            Divider()
+                            KeyboardSettingsView().id("keyboardRouting")
+                        }
                         Divider()
-                        KeyboardSettingsView()
+                        clockSection
+                        Divider()
+                        soundSection
+                        Divider()
+                        librarySection
+                        Divider()
+                        SupportSection()
                     }
-                    Divider()
-                    clockSection
-                    Divider()
-                    soundSection
-                    Divider()
-                    librarySection
-                    Divider()
-                    SupportSection()
+                    .padding(24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(24)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .onAppear {
+                    let env = ProcessInfo.processInfo.environment
+                    if env["DISABLETON_AUTOMATION"] == "1", let anchor = env["DISABLETON_CAPTURE_ANCHOR"] {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            proxy.scrollTo(anchor, anchor: .top)
+                        }
+                    }
+                }
             }
         }
     }

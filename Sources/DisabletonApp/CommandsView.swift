@@ -9,32 +9,42 @@ struct CommandsView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Tasti della workstation · predefiniti sul canale 16 · imparati con il pallino").font(.headline)
-                        Spacer()
-                        Text("Clic su un tasto per vederlo o cambiarlo").font(.caption).foregroundColor(.secondary)
-                    }
-                    Text("I tasti predefiniti (loop su C1–B1, comandi su C2–B2) rispondono al canale 16: in SEQ seleziona con Track Select una traccia sul canale 16 (es. Track16). Per tutto il resto usa Impara.")
-                        .font(.callout)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if Updater.currentEdition == .x {
-                        Text("Comandi sotto \(NoteName.korg(UInt8(model.library.performance.keyboardRouting.commandBoundary))); da quella nota in su si suonano gli strumenti. Cambia il confine in Impostazioni.")
-                            .font(.caption).foregroundColor(.secondary)
-                    }
-                    KromeKeyboard()
-                        .frame(height: 230)
-                    KeyLegend()
-                    Divider()
-                    OtherControls()
-                    if Updater.currentEdition == .x {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Tasti della workstation · predefiniti sul canale 16 · imparati con il pallino").font(.headline)
+                            Spacer()
+                            Text("Clic su un tasto per vederlo o cambiarlo").font(.caption).foregroundColor(.secondary)
+                        }
+                        Text("I tasti predefiniti (loop su C1–B1, comandi su C2–B2) rispondono al canale 16: in SEQ seleziona con Track Select una traccia sul canale 16 (es. Track16). Per tutto il resto usa Impara.")
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if Updater.currentEdition == .x {
+                            Text("Comandi sotto \(NoteName.korg(UInt8(model.library.performance.keyboardRouting.commandBoundary))); da quella nota in su si suonano gli strumenti. Cambia il confine in Impostazioni.")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                        KromeKeyboard()
+                            .frame(height: 230)
+                        KeyLegend()
                         Divider()
-                        InstrumentVolumeControls()
+                        OtherControls()
+                        if Updater.currentEdition == .x {
+                            Divider()
+                            InstrumentVolumeControls().id("instrumentVolumes")
+                        }
+                    }
+                    .padding(20)
+                }
+                .onAppear {
+                    let env = ProcessInfo.processInfo.environment
+                    if env["DISABLETON_AUTOMATION"] == "1", env["DISABLETON_CAPTURE_ANCHOR"] == "instrumentVolumes" {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            proxy.scrollTo("instrumentVolumes", anchor: .bottom)
+                        }
                     }
                 }
-                .padding(20)
             }
             .frame(maxWidth: .infinity)
             KeyInspector()

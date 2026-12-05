@@ -203,12 +203,18 @@ final class AppModel: ObservableObject {
             if snapshot != nil { snapshot = nil }
             return
         }
+        let inputs = host.connectedInputs
+        if connectedInputs != inputs { connectedInputs = inputs }
         let s = host.snapshot()
         if s != snapshot {
             logChanges(from: lastLoggedSnapshot, to: s)
             lastLoggedSnapshot = s
             snapshot = s
         }
+    }
+
+    func shutdownEngine() {
+        host?.shutdown()
     }
 
     private func libraryChanged(from old: Library) {

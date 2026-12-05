@@ -129,6 +129,22 @@ func runKeyboardEndToEnd() throws {
     settle()
     try check(capture().contains(off(60)) && !host.hasActiveKeyboardNotes, "riconnessione rilascia le note tenute")
     try send([on(62), off(62)], expecting: [on(62), off(62)], "tastiera funziona dopo la riconnessione")
+
+    let removableName = "Korg removibile \(identifier)"
+    var removable: MIDIBackend? = try MIDIBackend(clientName: removableName)
+    try removable?.createVirtualSource(named: removableName)
+    _ = try host.reconnect(inputFilter: removableName)
+    clear(); removable?.send(on(65), atNanos: 0); settle()
+    try check(capture() == [on(65)], "nota tenuta dalla sorgente che verrà scollegata")
+    clear(); removable = nil; settle(1.3)
+    try check(capture().contains(off(65)) && !host.hasActiveKeyboardNotes,
+              "scomparsa della sorgente MIDI rilascia automaticamente le note")
+    removable = try MIDIBackend(clientName: removableName)
+    try removable?.createVirtualSource(named: removableName)
+    settle(1.3); clear()
+    removable?.send(on(67), atNanos: 0); removable?.send(off(67), atNanos: 0); settle()
+    try check(capture() == [on(67), off(67)], "sorgente ricomparsa ricollegata automaticamente")
+    _ = try host.reconnect(inputFilter: sourceName)
     clear(); workstation.send(on(60), atNanos: 0); settle(); clear()
     host.shutdown(); settle()
     try check(capture().contains(off(60)), "chiusura rilascia le note della tastiera")

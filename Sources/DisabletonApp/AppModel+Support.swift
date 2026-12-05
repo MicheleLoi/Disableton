@@ -51,6 +51,7 @@ extension AppModel {
     }
 
     func applicationWillTerminate() {
+        shutdownEngine()
         log.log("Chiusura normale")
         try? FileManager.default.removeItem(at: sessionMarker)
     }

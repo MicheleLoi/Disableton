@@ -81,7 +81,7 @@ struct KeyboardSettingsView: View {
                     if model.learningTarget == .instrumentChannel { model.cancelLearn() }
                     else { model.learnInstrumentChannel() }
                 }.disabled(model.learningTarget != nil && model.learningTarget != .instrumentChannel)
-            }
+            }.id("instrumentSwitch")
             if model.learningTarget == .instrumentChannel {
                 Text("Premi il pulsante della workstation: verranno letti il numero CC e il canale d'ingresso.")
                     .foregroundColor(.orange)
