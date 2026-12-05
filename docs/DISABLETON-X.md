@@ -29,6 +29,8 @@ Si scelgono la modalità **Hold** o **Instant** e il CC da assegnare; il comando
 non è legato a un pulsante specifico della tastiera.
 
 In **Impostazioni → Cambio strumento**, usare **Imposta CC manualmente** oppure **Impara CC**.
+Una nuova associazione manuale parte dal **canale d'ingresso 16**, come i comandi
+predefiniti di Disableton. Le associazioni già salvate mantengono il proprio canale.
 Impara legge numero CC e canale d'ingresso; il **Canale richiamato** si sceglie
 nel software (inizialmente 2). L'associazione si può imparare anche da
 **Comandi → Aggiungi comando → Cambio strumento (Impara CC)**.
@@ -53,6 +55,32 @@ silenziosamente. Sceglierne un altro o eliminare prima la vecchia associazione.
 Non si usano Program Change per scegliere gli strumenti né intervalli di valori
 CC per selezionare i sedici canali. I vecchi Program Change dei brani restano leggibili.
 
+## CC degli strumenti e precedenza dei comandi
+
+Un'associazione identifica **numero CC + canale MIDI d'ingresso**. Se quella coppia
+è assegnata a un comando di Disableton (groove, volume, Cambio strumento ecc.),
+il comando ha la precedenza e il CC non viene inoltrato agli strumenti, neppure
+al rilascio. Il canale 16 da solo non riserva tutti i CC all'app.
+
+Un **CC libero** è una coppia senza assegnazione a un comando. Per esempio,
+CC74 sul canale 16 può comandare Fill, mentre CC74 sul canale 1 rimane disponibile
+per il filtro dello strumento se non gli è stato assegnato un comando.
+
+Con lo **split attivo**:
+
+- I CC liberi, inclusa la **mod wheel (CC1)**, seguono il canale della **zona alta**.
+- Anche il **pitch bend** riguarda la zona alta e le sue note ancora tenute.
+- Il **sustain (CC64)** riguarda la **zona bassa**, compresi gli strumenti precedenti
+  con note ancora tenute o sostenute dopo un Cambio strumento. Non si applica alle
+  nuove note della zona alta.
+- L'**aftertouch** mantiene il comportamento precedente: quello di canale raggiunge
+  le zone correnti e le note tenute; quello polifonico segue la nota interessata.
+
+Senza split, i CC liberi seguono lo strumento selezionato; sustain e pitch bend
+raggiungono anche gli strumenti con note ancora attive. I comandi MIDI di reset
+e spegnimento delle note mantengono la gestione di tutti gli strumenti interessati.
+Per separare i controlli delle due zone, assegnare alle zone canali MIDI diversi.
+
 ## Volumi degli strumenti
 
 **Comandi → Aggiungi comando → Volume strumento · canale N (manopola)** avvia
@@ -75,8 +103,8 @@ il volume. L'intensità e il canale dei groove restano indipendenti.
 
 Un cambio di canale o di split riguarda le nuove note. Il rilascio di una nota
 già premuta viene inviato allo strumento sul quale era iniziata. Il sustain viene
-rilasciato anche sugli strumenti precedenti. Pitch bend e pressione seguono le
-destinazioni correnti e quelle con note ancora tenute.
+rilasciato anche sugli strumenti precedenti della zona bassa. Con lo split attivo,
+il pitch bend segue la zona alta; l'aftertouch mantiene la gestione descritta sopra.
 
 Panic, disconnessione e chiusura rilasciano le note della tastiera. Con X attivo
 il motore ricontrolla le sorgenti MIDI ogni secondo, rilascia le note di una sorgente

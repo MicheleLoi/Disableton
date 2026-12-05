@@ -14,7 +14,7 @@ final class KeyboardRoutingTests: XCTestCase {
     private func settings(split: Bool = false, mode: InstrumentChannelSwitch.Mode = .hold) -> KeyboardRoutingSettings {
         var s = KeyboardRoutingSettings()
         s.splitEnabled = split
-        s.channelSwitch = InstrumentChannelSwitch(mode: mode)
+        s.channelSwitch = InstrumentChannelSwitch(inputChannel: 1, mode: mode)
         return s
     }
 
@@ -26,6 +26,107 @@ final class KeyboardRoutingTests: XCTestCase {
         XCTAssertEqual(router.route(on(48, 15)).messages, [on(48)])
         XCTAssertEqual(router.route(on(72, 15)).messages, [on(72)])
         XCTAssertFalse(router.route(on(60)).forwardsToCommands)
+    }
+
+    func testNewSwitchUsesCommandChannel16AndLearnCanOverrideIt() {
+        var s = KeyboardRoutingSettings()
+        s.channelSwitch = InstrumentChannelSwitch()
+        let router = KeyboardRouter(settings: s)
+        XCTAssertEqual(s.channelSwitch?.inputChannel, 16)
+        XCTAssertEqual(router.route(cc(80, 127)).messages, [cc(80, 127)])
+        XCTAssertEqual(router.lowerChannel, 1)
+        XCTAssertTrue(router.route(cc(80, 127, 15)).messages.isEmpty)
+        XCTAssertEqual(router.lowerChannel, 2)
+        XCTAssertEqual(InstrumentChannelSwitch.learn(from: cc(82, 127, 3))?.inputChannel, 4)
+    }
+
+    func testFreeCCAndModWheelStayOnUpperZoneInHoldAndInstant() {
+        for mode in InstrumentChannelSwitch.Mode.allCases {
+            var s = settings(split: true, mode: mode)
+            s.upperChannel = 3; s.channelSwitch?.inputChannel = 16
+            let router = KeyboardRouter(settings: s)
+            _ = router.route(on(60)); _ = router.route(on(72))
+            XCTAssertEqual(router.route(cc(74, 100)).messages, [cc(74, 100, 2)])
+            XCTAssertTrue(router.route(cc(80, 127, 15)).messages.isEmpty)
+            _ = router.route(on(62))
+            // Changing the lower instrument never redirects the upper zone's controls.
+            for value: UInt8 in [0, 63, 64, 127] {
+                let result = router.route(cc(74, value, 7))
+                XCTAssertEqual(result.messages, [cc(74, value, 2)])
+                XCTAssertFalse(result.forwardsToCommands)
+            }
+            _ = router.route(cc(80, 0, 15))
+            if mode == .hold { _ = router.route(cc(80, 127, 15)) }
+            XCTAssertEqual(router.route(cc(1, 127, 15)).messages, [cc(1, 127, 2)])
+            XCTAssertEqual(router.route(cc(1, 0, 15)).messages, [cc(1, 0, 2)])
+            XCTAssertEqual(router.route(off(62)).messages, [off(62, 1)])
+            XCTAssertEqual(router.route(off(60)).messages, [off(60)])
+            XCTAssertEqual(router.route(off(72)).messages, [off(72, 2)])
+        }
+    }
+
+    func testFreeCCFollowsUpperChannelWithSplitAndSelectedChannelWithoutSplit() {
+        for split in [false, true] {
+            var s = settings(split: split)
+            s.lowerChannel = 4; s.upperChannel = 3
+            let router = KeyboardRouter(settings: s)
+            _ = router.route(on(60))
+            s.lowerChannel = 12
+            router.configure(s, controlMap: .default)
+            XCTAssertEqual(router.route(cc(11, 80)).messages, [cc(11, 80, split ? 2 : 11)])
+            s.upperChannel = 5
+            router.configure(s, controlMap: .default)
+            XCTAssertEqual(router.route(cc(11, 0)).messages, [cc(11, 0, split ? 4 : 11)])
+            XCTAssertEqual(router.route(off(60)).messages, [off(60, 3)])
+        }
+    }
+
+    func testCommandAssignmentsTakePrecedenceOverInstrumentModulation() {
+        var s = settings(split: true)
+        s.lowerChannel = 4; s.upperChannel = 3; s.channelSwitch?.inputChannel = 16
+        let router = KeyboardRouter(settings: s)
+        let map = ControlMap(bindings: [
+            ControlBinding(kind: .controlChange, channel: 16, number: 74, action: .fill),
+            ControlBinding(kind: .controlChange, channel: 16, number: 20, action: .instrumentIntensity(3))
+        ])
+        for value: UInt8 in [127, 0] {
+            let command = router.route(cc(74, value, 15), controlMap: map)
+            XCTAssertTrue(command.forwardsToCommands)
+            XCTAssertTrue(command.messages.isEmpty)
+            XCTAssertTrue(router.route(cc(20, value, 15), controlMap: map).messages.isEmpty)
+            // The same CC number on another input channel has no command assignment.
+            XCTAssertEqual(router.route(cc(74, value), controlMap: map).messages, [cc(74, value, 2)])
+        }
+        XCTAssertTrue(router.route(cc(80, 127, 15), controlMap: map).messages.isEmpty)
+        XCTAssertEqual(router.route(cc(74, 100), controlMap: map).messages, [cc(74, 100, 2)])
+        XCTAssertEqual(router.intensities[3], 0.5)
+    }
+
+    func testSustainOnlyReachesLowerVoicesAndResetStillReachesAllInstruments() {
+        var s = settings(split: true); s.upperChannel = 3
+        let router = KeyboardRouter(settings: s)
+        _ = router.route(on(60)); _ = router.route(on(72))
+        XCTAssertEqual(router.route(cc(64, 127)).messages, [cc(64, 127)])
+        XCTAssertEqual(router.route(on(74)).messages, [on(74, 2)])
+        _ = router.route(off(74)); _ = router.route(cc(80, 127))
+        XCTAssertEqual(router.route(on(62)).messages, [cc(64, 127, 1), on(62, 1)])
+        XCTAssertEqual(router.route(cc(74, 100)).messages, [cc(74, 100, 2)])
+        XCTAssertEqual(router.route(cc(64, 0)).messages, [cc(64, 0), cc(64, 0, 1)])
+        XCTAssertEqual(router.route(cc(121, 0)).messages, [cc(121, 0), cc(121, 0, 1), cc(121, 0, 2)])
+        _ = router.route(off(60)); _ = router.route(off(62)); _ = router.route(off(72))
+        XCTAssertFalse(router.hasActiveNotes)
+    }
+
+    func testMovingSplitWhilePedalIsDownDoesNotSustainNewUpperNotes() {
+        var s = settings(split: true); s.upperChannel = 3
+        let router = KeyboardRouter(settings: s)
+        _ = router.route(on(60)); _ = router.route(cc(64, 127)); _ = router.route(off(60))
+        s.splitPoint = 60; s.lowerChannel = 4
+        router.configure(s, controlMap: .default)
+        XCTAssertEqual(router.route(on(60)).messages, [on(60, 2)])
+        XCTAssertEqual(router.route(cc(64, 0)).messages, [cc(64, 0), cc(64, 0, 3)])
+        XCTAssertEqual(router.route(off(60)).messages, [off(60, 2)])
+        XCTAssertFalse(router.hasActiveNotes)
     }
 
     func testC5SplitAndIndependentChannels() {
@@ -159,6 +260,25 @@ final class KeyboardRoutingTests: XCTestCase {
                        [.polyPressure(channel: 0, note: 60, pressure: 30)])
         XCTAssertEqual(router.route(on(62)).messages, [.pitchBend(channel: 1, value: 9000), on(62, 1)])
         XCTAssertEqual(router.route(.channelPressure(channel: 0, pressure: 20)).messages.count, 2)
+    }
+
+    func testSplitPitchBendOnlyReachesUpperVoicesAndAftertouchIsUnchanged() {
+        var s = settings(split: true); s.upperChannel = 3
+        let router = KeyboardRouter(settings: s)
+        _ = router.route(on(60)); _ = router.route(on(72)); _ = router.route(cc(80, 127))
+        XCTAssertEqual(router.route(.pitchBend(channel: 0, value: 9000)).messages,
+                       [.pitchBend(channel: 2, value: 9000)])
+        XCTAssertEqual(router.route(on(62)).messages, [on(62, 1)])
+        XCTAssertEqual(router.route(on(74)).messages, [.pitchBend(channel: 2, value: 9000), on(74, 2)])
+        XCTAssertEqual(router.route(.polyPressure(channel: 0, note: 60, pressure: 30)).messages,
+                       [.polyPressure(channel: 0, note: 60, pressure: 30)])
+        XCTAssertEqual(router.route(.channelPressure(channel: 0, pressure: 20)).messages,
+                       [.channelPressure(channel: 0, pressure: 20), .channelPressure(channel: 1, pressure: 20),
+                        .channelPressure(channel: 2, pressure: 20)])
+        s.upperChannel = 5
+        router.configure(s, controlMap: .default)
+        XCTAssertEqual(router.route(.pitchBend(channel: 0, value: 8192)).messages,
+                       [.pitchBend(channel: 2, value: 8192), .pitchBend(channel: 4, value: 8192)])
     }
 
     func testCommandCCConflictIncludesReleaseAndWildcard() {

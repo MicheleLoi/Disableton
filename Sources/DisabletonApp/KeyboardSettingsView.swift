@@ -52,6 +52,8 @@ struct KeyboardSettingsView: View {
             Text("Tastiera → strumenti in REAPER").font(.headline)
             Text("Ingresso in REAPER: Disableton. Ogni strumento ascolta il proprio canale MIDI; la tastiera funziona anche con batteria ferma.")
                 .font(.caption).foregroundColor(.secondary)
+            Text("I comandi assegnati a Disableton hanno la precedenza. Con lo split: CC liberi, mod wheel e pitch bend alla zona alta; sustain alla zona bassa. Senza split seguono lo strumento selezionato. L'aftertouch mantiene la gestione delle zone e delle note tenute.")
+                .font(.caption).foregroundColor(.secondary)
             Stepper(value: model.keyboardBinding(\.commandBoundary), in: 0...126) {
                 Text("Prima nota suonabile: \(note(settings.commandBoundary))")
             }.frame(maxWidth: 390)

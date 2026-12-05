@@ -64,26 +64,44 @@ func runKeyboardEndToEnd() throws {
 
     try send([on(47, 15), off(47, 15), on(48), off(48), on(72), off(72)],
              expecting: [on(48), off(48), on(72), off(72)], "confine C3, split disattivato, batteria ferma")
-    try send([on(60), cc(80, 127), cc(80, 100), cc(80, 0), on(62), off(60), off(62)],
+    try send([on(60), cc(80, 127, 15), cc(80, 100, 15), cc(80, 0, 15), on(62), off(60), off(62)],
              expecting: [on(60), on(62, 1), off(60), off(62, 1)], "Hold, ripetizioni CC e rilascio sul canale originale")
-    try send([cc(80, 127), cc(80, 0), on(64), off(64)],
+    try send([cc(74, 90), cc(1, 0)], expecting: [cc(74, 90, 1), cc(1, 0, 1)],
+             "senza split i CC liberi seguono lo strumento selezionato")
+    try send([cc(80, 127, 15), cc(80, 0, 15), on(64), off(64)],
              expecting: [on(64), off(64)], "seconda pressione Hold torna al canale 1")
 
     config.splitEnabled = true; config.upperChannel = 3; update()
     try send([on(71), on(72), off(71), off(72)],
              expecting: [on(71), on(72, 2), off(71), off(72, 2)], "split C5 con canali indipendenti")
     config.channelSwitch?.mode = .instant; update()
-    try send([cc(80, 127), on(60), on(72), cc(80, 0), off(60), off(72), on(62), off(62)],
+    try send([cc(80, 127, 15), on(60), on(72), cc(80, 0, 15), off(60), off(72), on(62), off(62)],
              expecting: [on(60, 1), on(72, 2), off(60, 1), off(72, 2), on(62), off(62)],
              "Instant interessa solo la zona bassa e torna al rilascio")
 
-    try send([cc(20, 0), cc(21, 127), cc(22, 0), on(60), off(60), cc(80, 127), on(62), off(62), on(72), off(72), cc(80, 0)],
+    map.bindings.append(ControlBinding(kind: .controlChange, channel: 16, number: 74, action: .fill))
+    update()
+    try send([cc(74, 127, 15), cc(74, 0, 15), cc(74, 90), cc(1, 127), .pitchBend(channel: 0, value: 9000)],
+             expecting: [cc(74, 90, 2), cc(1, 127, 2), .pitchBend(channel: 2, value: 9000)],
+             "comandi sul canale 16 prioritari; CC liberi, mod wheel e bend solo alla zona alta")
+    try send([cc(64, 127), on(60), on(72), cc(80, 127, 15), on(62),
+              .channelPressure(channel: 0, pressure: 20), cc(80, 0, 15),
+              off(60), off(62), off(72), cc(64, 0)],
+             expecting: [cc(64, 127), on(60), .pitchBend(channel: 2, value: 9000), on(72, 2),
+                         cc(64, 127, 1), on(62, 1), .channelPressure(channel: 0, pressure: 20),
+                         .channelPressure(channel: 1, pressure: 20), .channelPressure(channel: 2, pressure: 20),
+                         off(60), off(62, 1), off(72, 2), cc(64, 0), cc(64, 0, 1)],
+             "sustain solo alla zona bassa anche dopo Cambio strumento; aftertouch invariato")
+    try check(!host.hasActiveKeyboardNotes, "split senza note sospese dopo rilascio del sustain")
+    host.panic(); clear()
+
+    try send([cc(20, 0), cc(21, 127), cc(22, 0), on(60), off(60), cc(80, 127, 15), on(62), off(62), on(72), off(72), cc(80, 0, 15)],
              expecting: [on(60, 0, 50), off(60), on(62, 1, 127), off(62, 1), on(72, 2, 50), off(72, 2)],
              "tre volumi indipendenti via CC, senza inoltrare i CC di comando")
     for channel in 1...3 { host.setInstrumentIntensity(1, channel: channel) }
 
     config.splitEnabled = false; config.channelSwitch?.mode = .hold; update()
-    try send([on(60), cc(64, 127), off(60), cc(80, 127), cc(80, 0), on(62), off(62), cc(64, 0)],
+    try send([on(60), cc(64, 127), off(60), cc(80, 127, 15), cc(80, 0, 15), on(62), off(62), cc(64, 0)],
              expecting: [on(60), cc(64, 127), off(60), cc(64, 127, 1), on(62, 1), off(62, 1), cc(64, 0), cc(64, 0, 1)],
              "sustain rilasciato anche sullo strumento precedente")
     try check(!host.hasActiveKeyboardNotes, "nessuna nota sospesa dopo sustain")

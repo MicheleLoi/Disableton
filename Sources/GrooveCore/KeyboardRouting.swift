@@ -44,7 +44,7 @@ public struct InstrumentChannelSwitch: Codable, Equatable, Sendable {
     public var targetChannel: Int
     public var mode: Mode
 
-    public init(inputChannel: Int = 1, controller: Int = 80, targetChannel: Int = 2,
+    public init(inputChannel: Int = 16, controller: Int = 80, targetChannel: Int = 2,
                 mode: Mode = .hold) {
         self.inputChannel = inputChannel
         self.controller = controller
@@ -85,7 +85,7 @@ public final class KeyboardRouter {
     }
 
     private struct Note: Hashable { var channel: UInt8; var number: UInt8 }
-    private struct Voice { var output: UInt8? }
+    private struct Voice { var output: UInt8?; var isLowerZone: Bool }
     public private(set) var settings: KeyboardRoutingSettings
     public private(set) var switchActive = false
     public private(set) var lastSwitchMessage: MIDIMessage?
@@ -136,21 +136,23 @@ public final class KeyboardRouter {
         case let .noteOn(ch, note, velocity) where velocity > 0:
             let input = Note(channel: ch, number: note)
             guard Int(note) >= settings.commandBoundary else {
-                pressed[input, default: []].append(Voice(output: nil))
+                pressed[input, default: []].append(Voice(output: nil, isLowerZone: false))
                 return Result(forwardsToCommands: true)
             }
-            let output = UInt8((settings.splitEnabled && Int(note) >= settings.splitPoint
-                               ? settings.upperChannel : lowerChannel) - 1)
-            pressed[input, default: []].append(Voice(output: output))
+            let isLowerZone = !settings.splitEnabled || Int(note) < settings.splitPoint
+            let output = UInt8((isLowerZone ? lowerChannel : settings.upperChannel) - 1)
+            pressed[input, default: []].append(Voice(output: output, isLowerZone: isLowerZone))
             sounding[Note(channel: output, number: note), default: 0] += 1
             usedChannels.insert(output)
             var messages: [MIDIMessage] = []
-            if let value = sustain[ch], value >= 64,
+            if isLowerZone, let value = sustain[ch], value >= 64,
                !sustainedChannels[ch, default: []].contains(output) {
                 messages.append(.controlChange(channel: output, controller: 64, value: value))
                 sustainedChannels[ch, default: []].insert(output)
             }
-            if let value = bends[ch] { messages.append(.pitchBend(channel: output, value: value)) }
+            if !settings.splitEnabled || !isLowerZone, let value = bends[ch] {
+                messages.append(.pitchBend(channel: output, value: value))
+            }
             let scaled = UInt8(min(127, max(1, Int((Double(velocity) * (intensities[Int(output) + 1] ?? 1)).rounded()))))
             messages.append(.noteOn(channel: output, note: note, velocity: scaled))
             return Result(messages: messages)
@@ -191,7 +193,12 @@ public final class KeyboardRouter {
                 return Result(messages: releaseReservedSustain(channel: ch, controller: cc, value: value))
             }
             if cc == 120 || cc == 123 { return Result(messages: panic()) }
-            let channels = destinations(for: ch)
+            // With a split, parameter CCs (including mod wheel) belong to the upper
+            // instrument; sustain belongs to lower voices, including previous ones.
+            let channels: Set<UInt8>
+            if cc == 64 { channels = sustainDestinations(for: ch) }
+            else if cc == 121 { channels = destinations(for: ch) }
+            else { channels = [UInt8((settings.splitEnabled ? settings.upperChannel : lowerChannel) - 1)] }
             usedChannels.formUnion(channels)
             if cc == 64 {
                 sustain[ch] = value
@@ -204,7 +211,7 @@ public final class KeyboardRouter {
             return Result(messages: channels.sorted().map { .controlChange(channel: $0, controller: cc, value: value) })
         case let .pitchBend(ch, value):
             bends[ch] = value
-            let channels = destinations(for: ch)
+            let channels = pitchBendDestinations(for: ch)
             usedChannels.formUnion(channels)
             return Result(messages: channels.sorted().map { .pitchBend(channel: $0, value: value) })
         case let .channelPressure(ch, pressure):
@@ -228,6 +235,24 @@ public final class KeyboardRouter {
             channels.formUnion(voices.compactMap { $0.output })
         }
         channels.formUnion(sustainedChannels[inputChannel, default: []])
+        return channels
+    }
+
+    private func sustainDestinations(for inputChannel: UInt8) -> Set<UInt8> {
+        var channels: Set<UInt8> = [UInt8(lowerChannel - 1)]
+        for (note, voices) in pressed where note.channel == inputChannel {
+            channels.formUnion(voices.filter { $0.isLowerZone }.compactMap { $0.output })
+        }
+        channels.formUnion(sustainedChannels[inputChannel, default: []])
+        return channels
+    }
+
+    private func pitchBendDestinations(for inputChannel: UInt8) -> Set<UInt8> {
+        guard settings.splitEnabled else { return destinations(for: inputChannel) }
+        var channels: Set<UInt8> = [UInt8(settings.upperChannel - 1)]
+        for (note, voices) in pressed where note.channel == inputChannel {
+            channels.formUnion(voices.filter { !$0.isLowerZone }.compactMap { $0.output })
+        }
         return channels
     }
 
