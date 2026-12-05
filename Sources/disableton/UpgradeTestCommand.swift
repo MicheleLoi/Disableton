@@ -7,7 +7,6 @@ func runUpgradeTest(_ argv: [String]) throws {
     guard let standardPath = args.value("standard"), let xPath = args.value("x") else {
         throw CLIError("upgrade-selftest --standard percorso/Disableton.app --x percorso/Disableton.app")
     }
-    let standard = URL(fileURLWithPath: standardPath), x = URL(fileURLWithPath: xPath)
     let manager = FileManager.default
     let sandbox = manager.temporaryDirectory.appendingPathComponent("Disableton upgrade test '\(UUID().uuidString)")
     try manager.createDirectory(at: sandbox, withIntermediateDirectories: true)
@@ -16,6 +15,18 @@ func runUpgradeTest(_ argv: [String]) throws {
         if !condition { throw CLIError("upgrade-selftest: \(label)") }
         print("OK: \(label)")
     }
+    func bundle(_ path: String, folder: String) throws -> URL {
+        let url = URL(fileURLWithPath: path)
+        guard url.pathExtension == "zip" else { return url }
+        let extracted = sandbox.appendingPathComponent(folder)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        process.arguments = ["-x", "-k", url.path, extracted.path]
+        try process.run(); process.waitUntilExit()
+        try check(process.terminationStatus == 0, "archivio \(folder) estratto")
+        return extracted.appendingPathComponent("Disableton.app")
+    }
+    let standard = try bundle(standardPath, folder: "standard"), x = try bundle(xPath, folder: "x")
     func metadata(_ app: URL) throws -> [String: Any] {
         let data = try Data(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
         guard let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
@@ -69,13 +80,25 @@ func runUpgradeTest(_ argv: [String]) throws {
     let replacement = work.appendingPathComponent("Disableton.app")
     try manager.copyItem(at: x, to: replacement)
 
-    func install(_ replacement: URL, work: URL) throws -> Int32 {
+    func install(_ replacement: URL, work: URL, failSwap: Bool = false) throws -> Int32 {
         let script = BundleUpgrade.installationScript(current: installed, replacement: replacement, work: work, reopen: false)
         let url = sandbox.appendingPathComponent("install-test.sh")
         try script.write(to: url, atomically: true, encoding: .utf8)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = [url.path]
+        if failSwap {
+            // Inject a failed second rename to exercise the actual rollback branch.
+            let bin = sandbox.appendingPathComponent("failure-injection")
+            try manager.createDirectory(at: bin, withIntermediateDirectories: true)
+            let mv = bin.appendingPathComponent("mv")
+            let wrapper = "#!/bin/sh\ncase \"$1\" in *'/.Disableton-new-'*) exit 1 ;; esac\nexec /bin/mv \"$@\"\n"
+            try wrapper.write(to: mv, atomically: true, encoding: .utf8)
+            try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: mv.path)
+            var environment = ProcessInfo.processInfo.environment
+            environment["PATH"] = bin.path + ":/usr/bin:/bin"
+            process.environment = environment
+        }
         try process.run(); process.waitUntilExit()
         return process.terminationStatus
     }
@@ -84,6 +107,9 @@ func runUpgradeTest(_ argv: [String]) throws {
     try check(try Data(contentsOf: library) == originalData, "libreria conservata byte per byte")
     let remainingApps = try manager.contentsOfDirectory(atPath: installed.deletingLastPathComponent().path)
     try check(remainingApps == ["Disableton.app"], "una sola app installata, nessuna copia affiancata")
+    try check(try install(standard, work: work, failSwap: true) != 0, "errore di rinomina simulato")
+    try BundleUpgrade.validate(installed, release: newRelease, bundleIdentifier: "app.disableton.Disableton")
+    try check(try Data(contentsOf: library) == originalData, "rollback ripristina la versione precedente e conserva la libreria")
     try check(try install(sandbox.appendingPathComponent("mancante.app"), work: work) != 0,
               "copia non riuscita restituisce un errore")
     try BundleUpgrade.validate(installed, release: newRelease, bundleIdentifier: "app.disableton.Disableton")

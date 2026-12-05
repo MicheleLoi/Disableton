@@ -307,7 +307,7 @@ final class AppModel: ObservableObject {
     func learnInstrumentChannel() {
         guard let host else { errorMessage = "Il motore MIDI non è attivo."; return }
         learningTarget = .instrumentChannel
-        host.learnNextCC { [weak self] message in
+        host.learnNextCC(waitForRelease: true) { [weak self] message in
             guard let self, self.learningTarget == .instrumentChannel else { return }
             let current = self.library.performance.keyboardRouting.channelSwitch
             self.setInstrumentSwitch(InstrumentChannelSwitch.learn(from: message,

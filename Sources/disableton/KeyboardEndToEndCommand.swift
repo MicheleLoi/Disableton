@@ -7,7 +7,9 @@ import MIDIHost
 /// Fixed expected messages through actual CoreMIDI endpoints, without a keyboard or a DAW.
 func runKeyboardEndToEnd() throws {
     let identifier = UUID().uuidString
-    let sourceName = "Disableton keyboard test \(identifier)"
+    // The receiver searches for the real output name "Disableton". Its input simulator
+    // must not share that substring, otherwise it would also hear the unfiltered input.
+    let sourceName = "Tastiera simulata X \(identifier)"
     let destinationName = "Disableton drum test \(identifier)"
     let workstation = try MIDIBackend(clientName: sourceName)
     try workstation.createVirtualSource(named: sourceName)
@@ -88,7 +90,7 @@ func runKeyboardEndToEnd() throws {
     host.panic(); clear()
 
     var learned: MIDIMessage?
-    host.learnNextCC { learned = $0 }
+    host.learnNextCC(waitForRelease: true) { learned = $0 }
     try send([on(60), off(60), cc(82, 127), cc(82, 0)], expecting: [on(60), off(60)],
              "Impara CC ignora le note e consuma il gesto del pulsante")
     try check(learned == cc(82, 127), "Impara cattura il CC e il canale corretti")
@@ -97,6 +99,17 @@ func runKeyboardEndToEnd() throws {
     try send([cc(82, 127), cc(82, 0), on(60), off(60)], expecting: [on(60, 1), off(60, 1)],
              "il CC imparato cambia strumento")
 
+    host.panic(); clear()
+    var knob: MIDIMessage?
+    host.learnNextCC { knob = $0 }
+    try send([cc(23, 100)], expecting: [], "Impara volume cattura un CC sopra metà corsa")
+    guard let knob, let volumeBinding = ControlBinding.learn(from: knob, action: .instrumentIntensity(1)) else {
+        throw CLIError("Impara volume non ha catturato la manopola")
+    }
+    map.bindings.append(volumeBinding); update()
+    try send([cc(23, 127), on(60), off(60)], expecting: [on(60, 0, 127), off(60)],
+             "il volume imparato funziona subito senza dover riportare la manopola a zero")
+    host.setInstrumentIntensity(1, channel: 1)
     host.panic(); clear()
     _ = host.configureOutput(.midiDestination, destinationFilter: destinationName)
     clear()

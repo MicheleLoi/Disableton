@@ -79,6 +79,7 @@ public final class LiveHost {
     private var inputFilter: String?
     private var lastInputScan: UInt64 = 0
     private var ccLearnCapture: ((MIDIMessage) -> Void)?
+    private var ccLearnWaitsForRelease = false
     private var learnedCCAwaitingRelease: InstrumentChannelSwitch?
 
     public init(songs: [EngineSong], controlMap: ControlMap, outputChannel: Int,
@@ -315,10 +316,11 @@ public final class LiveHost {
     }
 
     /// Only CC is captured; playing notes and releasing held notes remain possible.
-    public func learnNextCC(_ handler: @escaping (MIDIMessage) -> Void) {
+    public func learnNextCC(waitForRelease: Bool = false, _ handler: @escaping (MIDIMessage) -> Void) {
         lock.lock(); defer { lock.unlock() }
         controller.learnCapture = nil
         learning = true
+        ccLearnWaitsForRelease = waitForRelease
         ccLearnCapture = handler
     }
 
@@ -365,7 +367,7 @@ public final class LiveHost {
         if let capture = ccLearnCapture, case let .controlChange(_, _, value) = message {
             ccLearnCapture = nil
             learning = false
-            if value >= 64 { learnedCCAwaitingRelease = InstrumentChannelSwitch.learn(from: message) }
+            if ccLearnWaitsForRelease && value >= 64 { learnedCCAwaitingRelease = InstrumentChannelSwitch.learn(from: message) }
             DispatchQueue.main.async { capture(message) }
             return
         }

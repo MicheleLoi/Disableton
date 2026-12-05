@@ -1,5 +1,8 @@
 # Prompt per Codex
 
+> Prompt storico, precedente all'autorizzazione all'implementazione. Per lo stato
+> attuale e le decisioni confermate leggere [DISABLETON-X.md](DISABLETON-X.md).
+
 Copia il testo seguente in una nuova attività Codex con accesso al repository.
 
 ---

@@ -1,8 +1,8 @@
 # Aggiornamento a Disableton X
 
-**Stato: preparazione WIP, non pubblicata né verificata con un'installazione reale.**
-Per requisiti aggiornati, limiti e lavoro ancora da fare, leggere
-[HANDOFF-DISABLETON-X.md](HANDOFF-DISABLETON-X.md).
+**Stato: implementazione sul ramo di sviluppo, con verifica automatica su copie
+temporanee; nessuna distribuzione o installazione reale autorizzata.**
+Per requisiti aggiornati e prova finale leggere [DISABLETON-X.md](DISABLETON-X.md).
 
 Disableton X sostituisce Disableton. Mantiene `app.disableton.Disableton`, la porta MIDI
 `Disableton`, l'archivio `Disableton.zip` e il bundle `Disableton.app`. Il nome mostrato
@@ -21,6 +21,10 @@ MIDI già configurati in REAPER restano gli stessi.
 2. Quando X è pronto, pubblicare una release stabile con titolo `Disableton X <versione>`,
    tag numerico `v<versione>` e asset `Disableton.zip`. La versione deve superare quella
    dell'aggiornamento standard. Compilare il pacchetto con `DISABLETON_EDITION=x`.
+   Il risultato è in `dist-x`; la build standard resta in `dist`. Il workflow di
+   verifica produce entrambe, ma il suo passo di pubblicazione esistente continua
+   a riferirsi soltanto a `dist` e a una release standard. Pubblicare X richiede
+   quindi il passaggio di distribuzione concordato, non basta fare un push.
 3. La versione standard aggiornata mostra **Upgrade to Disableton X** nella barra in alto
    e in Impostazioni → Assistenza. Il pulsante apre una conferma che spiega la sostituzione,
    il riavvio e la conservazione dei dati. Non installa durante la riproduzione.
@@ -30,6 +34,12 @@ MIDI già configurati in REAPER restano gli stessi.
 Una build X accetta successivi aggiornamenti X con versione maggiore; non propone di tornare
 alla versione standard. Le release draft e prerelease non sono offerte dall'updater.
 L'archivio e il nome della porta restano intenzionalmente `Disableton` per compatibilità.
+
+La validazione del pacchetto e lo script di sostituzione sono condivisi fra l'updater
+e `upgrade-selftest`. La nuova app viene prima copiata in una cartella temporanea
+sullo stesso volume dell'installazione; solo dopo si sostituisce la vecchia con
+una rinomina. Un errore di copia conserva la vecchia app e un errore di rinomina
+ne ripristina il backup. La cartella della libreria non viene toccata.
 
 Questo ramo non pubblica release automaticamente. La pubblicazione delle due fasi è
 un passaggio successivo alla verifica del codice e all'approvazione della distribuzione.

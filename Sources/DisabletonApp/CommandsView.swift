@@ -20,6 +20,10 @@ struct CommandsView: View {
                         .font(.callout)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if Updater.currentEdition == .x {
+                        Text("Comandi sotto \(NoteName.korg(UInt8(model.library.performance.keyboardRouting.commandBoundary))); da quella nota in su si suonano gli strumenti. Cambia il confine in Impostazioni.")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
                     KromeKeyboard()
                         .frame(height: 230)
                     KeyLegend()
@@ -92,7 +96,8 @@ struct KeyButton: View {
 
     var body: some View {
         let learned = model.learnedNoteBindings()[note]
-        let action = learned?.action ?? model.action(forNote: note)
+        let playable = Updater.currentEdition == .x && note >= model.library.performance.keyboardRouting.commandBoundary
+        let action = playable ? nil : (learned?.action ?? model.action(forNote: note))
         let state = keyState(action)
         let selected = model.selectedKey == note
         Button {
@@ -103,7 +108,7 @@ struct KeyButton: View {
                     Circle().fill(Color.orange).frame(width: 8, height: 8).padding(.top, 6)
                 }
                 Spacer()
-                Text(shortLabel(action))
+                Text(playable ? "SUONA" : shortLabel(action))
                     .font(.system(size: black ? 11 : 13, weight: .bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -122,7 +127,7 @@ struct KeyButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(NoteName.korg(UInt8(note))), nota \(note): \(action?.label ?? "nessuna azione")"
+        .accessibilityLabel("\(NoteName.korg(UInt8(note))), nota \(note): \(playable ? "strumento" : (action?.label ?? "nessuna azione"))"
                             + (learned.map { ", imparato sul canale \($0.channel)" } ?? ""))
     }
 
@@ -320,6 +325,10 @@ struct KeyInspector: View {
                 Text("Imparato, canale \(learned.channel) → " + learned.action.label).foregroundColor(.orange)
             }
             Text("Canale 16 → " + (action?.label ?? "nessuna azione"))
+            if Updater.currentEdition == .x, note >= model.library.performance.keyboardRouting.commandBoundary {
+                Text("Questa nota è nella zona suonabile: l'eventuale comando salvato resta sospeso finché non sposti il confine sopra questa nota.")
+                    .font(.caption).foregroundColor(.orange)
+            }
 
             if case let .triggerSlot(i)? = action {
                 let songIndex = model.snapshot?.status.songIndex ?? model.selectedSongIndex

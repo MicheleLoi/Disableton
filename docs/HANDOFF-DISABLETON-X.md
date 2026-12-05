@@ -1,5 +1,11 @@
 # Disableton X — piano e stato del lavoro
 
+> Documento storico del checkpoint iniziale. Il 5 dicembre 2026 Michele ha poi
+> autorizzato l'implementazione, confermato Hold/Instant e l'effetto di SW1 sulla
+> sola zona inferiore, e richiesto i volumi degli strumenti con Impara in Comandi.
+> Stato e funzionamento attuali: [DISABLETON-X.md](DISABLETON-X.md).
+> Pubblicazione, merge e installazione reale restano passaggi successivi.
+
 Data: 5 dicembre 2026. **Lavoro interrotto su richiesta dell'utente. Non riprendere
 l'implementazione senza presentare il piano concreto e ricevere approvazione.**
 

@@ -61,7 +61,7 @@ jobs:
           DISABLETON_EDITION: x
         run: |
           scripts/build-app.sh
-          dist/disableton upgrade-selftest --standard dist/Disableton.app --x dist-x/Disableton.app
+          dist/disableton upgrade-selftest --standard dist/Disableton.zip --x dist-x/Disableton.zip
 
       - name: 8. Avvio di prova della riga di comando
         run: |

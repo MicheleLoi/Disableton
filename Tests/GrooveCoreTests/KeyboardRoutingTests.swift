@@ -210,6 +210,40 @@ final class KeyboardRoutingTests: XCTestCase {
         XCTAssertEqual(learned, InstrumentChannelSwitch(inputChannel: 16, controller: 82, targetChannel: 5, mode: .instant))
     }
 
+    func testEditingBaseChannelDoesNotTreatRepeatedHighCCAsAnotherPress() {
+        var s = settings()
+        let router = KeyboardRouter(settings: s)
+        _ = router.route(cc(80, 127))
+        s.lowerChannel = 5
+        router.configure(s, controlMap: .default)
+        _ = router.route(cc(80, 127))
+        XCTAssertEqual(router.lowerChannel, 5)
+        _ = router.route(cc(80, 0)); _ = router.route(cc(80, 127))
+        XCTAssertEqual(router.lowerChannel, 2)
+    }
+
+    func testRemovingButtonWhilePressedConsumesItsRelease() {
+        var s = settings()
+        let router = KeyboardRouter(settings: s)
+        _ = router.route(cc(80, 127))
+        s.channelSwitch = nil
+        router.configure(s, controlMap: .default)
+        XCTAssertTrue(router.route(cc(80, 127)).messages.isEmpty)
+        XCTAssertTrue(router.route(cc(80, 0)).messages.isEmpty)
+        XCTAssertEqual(router.lowerChannel, 1)
+    }
+
+    func testPedalAssignedToCommandWhileDownStillReleasesOldSustain() {
+        let router = KeyboardRouter()
+        _ = router.route(on(60)); _ = router.route(cc(64, 127)); _ = router.route(off(60))
+        let map = ControlMap(bindings: [ControlBinding(kind: .controlChange, channel: 1, number: 64, action: .fill)])
+        let result = router.route(cc(64, 0), controlMap: map)
+        XCTAssertTrue(result.forwardsToCommands)
+        XCTAssertEqual(result.messages, [cc(64, 0)])
+        XCTAssertFalse(router.hasActiveNotes)
+        XCTAssertTrue(router.route(cc(64, 127), controlMap: map).messages.isEmpty)
+    }
+
     func testExistingLibrariesLoadAndNewSettingsRoundTrip() throws {
         let decoder = JSONDecoder()
         let old = try decoder.decode(Library.self, from: Data("{\"performance\":{\"internalBPM\":87}}".utf8))

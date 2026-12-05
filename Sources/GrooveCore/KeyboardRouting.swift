@@ -91,6 +91,7 @@ public final class KeyboardRouter {
     public private(set) var lastSwitchMessage: MIDIMessage?
     public private(set) var intensities: [Int: Double] = [:]
     private var switchDown = false
+    private var previousSwitchAwaitingRelease: InstrumentChannelSwitch?
     // Keep every press, even a command note: changing a split cannot retarget its release.
     private var pressed: [Note: [Voice]] = [:]
     private var sounding: [Note: Int] = [:]
@@ -118,10 +119,14 @@ public final class KeyboardRouter {
 
     public func configure(_ newSettings: KeyboardRoutingSettings, controlMap: ControlMap) {
         let next = newSettings.normalized
+        if next.channelSwitch?.inputChannel != settings.channelSwitch?.inputChannel
+            || next.channelSwitch?.controller != settings.channelSwitch?.controller {
+            if switchDown { previousSwitchAwaitingRelease = settings.channelSwitch }
+            switchDown = false
+        }
         if next.lowerChannel != settings.lowerChannel || next.channelSwitch != settings.channelSwitch
             || next.channelSwitch?.conflicts(with: controlMap) == true {
             switchActive = false
-            switchDown = false
         }
         settings = next
     }
@@ -163,15 +168,19 @@ public final class KeyboardRouter {
             let channels = Set(pressed[Note(channel: ch, number: note), default: []].compactMap { $0.output })
             return Result(messages: channels.sorted().map { .polyPressure(channel: $0, note: note, pressure: pressure) })
         case let .controlChange(ch, cc, value):
+            if let previous = previousSwitchAwaitingRelease, previous.matches(message) {
+                if value < 64 { previousSwitchAwaitingRelease = nil }
+                return Result()
+            }
             if let output = controlMap.instrumentIntensityChannel(for: message) {
                 setIntensity(ControlAction.intensityFactor(controllerValue: value), channel: output)
-                return Result()
+                return Result(messages: releaseReservedSustain(channel: ch, controller: cc, value: value))
             }
             if controlMap.bindings.contains(where: {
                 $0.kind == .controlChange && $0.channel == Int(ch) + 1 && ($0.number == nil || $0.number == Int(cc))
             }) {
                 if settings.channelSwitch?.matches(message) == true { switchActive = false; switchDown = false }
-                return Result(forwardsToCommands: true)
+                return Result(messages: releaseReservedSustain(channel: ch, controller: cc, value: value), forwardsToCommands: true)
             }
             if let binding = settings.channelSwitch, binding.matches(message) {
                 lastSwitchMessage = message
@@ -179,7 +188,7 @@ public final class KeyboardRouter {
                 if binding.mode == .instant { switchActive = down }
                 else if down && !switchDown { switchActive.toggle() }
                 switchDown = down
-                return Result()
+                return Result(messages: releaseReservedSustain(channel: ch, controller: cc, value: value))
             }
             if cc == 120 || cc == 123 { return Result(messages: panic()) }
             let channels = destinations(for: ch)
@@ -222,6 +231,15 @@ public final class KeyboardRouter {
         return channels
     }
 
+    /// A pedal may have become a command while it was down. Its release must still reach
+    /// instruments that already received sustain, without forwarding new command gestures.
+    private func releaseReservedSustain(channel: UInt8, controller: UInt8, value: UInt8) -> [MIDIMessage] {
+        guard controller == 64, value < 64 else { return [] }
+        let channels = sustainedChannels.removeValue(forKey: channel) ?? []
+        sustain[channel] = nil
+        return channels.sorted().map { .controlChange(channel: $0, controller: 64, value: value) }
+    }
+
     /// Release every output used by the keyboard. Called for Panic, disconnection and shutdown.
     public func panic() -> [MIDIMessage] {
         var messages = sounding.keys.sorted {
@@ -235,6 +253,7 @@ public final class KeyboardRouter {
         pressed.removeAll(); sounding.removeAll(); sustainedChannels.removeAll()
         sustain.removeAll(); bends.removeAll(); usedChannels.removeAll()
         switchActive = false; switchDown = false
+        previousSwitchAwaitingRelease = nil
         return messages
     }
 }
