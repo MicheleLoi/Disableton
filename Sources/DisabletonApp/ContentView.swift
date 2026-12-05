@@ -13,6 +13,7 @@ struct ContentView: View {
             if model.mode != .stage {
                 ModeBar()
                 StatusBar()
+                if Updater.currentEdition == .x { KeyboardChannelBar() }
             }
             Group {
                 switch model.mode {
@@ -46,7 +47,7 @@ struct ContentView: View {
                 .environmentObject(model)
                 .frame(width: 620, height: 640)
         }
-        .alert("Disableton", isPresented: errorShown, actions: {
+        .alert(Updater.appName, isPresented: errorShown, actions: {
             Button("OK") { model.errorMessage = nil }
         }, message: {
             Text(model.errorMessage ?? "")
@@ -74,7 +75,7 @@ struct ModeBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text("Disableton").font(.headline)
+            Text(Updater.appName).font(.headline)
             Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
                 .disabled(!model.canUndo)
                 .help("Annulla l'ultima modifica (⌘Z)")
@@ -118,11 +119,11 @@ struct ModeBar: View {
                 .environmentObject(model)
                 .frame(width: 700, height: 640)
         }
-        .alert("Installare l'aggiornamento?", isPresented: $model.confirmInstallUpdate) {
+        .alert(model.updateConfirmationTitle, isPresented: $model.confirmInstallUpdate) {
             Button("Più tardi", role: .cancel) {}
             Button("Installa e riavvia") { model.installUpdate() }
         } message: {
-            Text("Disableton si chiuderà e si riaprirà aggiornato. Libreria e impostazioni restano invariate.")
+            Text(model.updateConfirmationMessage)
         }
     }
 }

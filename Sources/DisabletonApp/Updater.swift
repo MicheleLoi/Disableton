@@ -20,6 +20,17 @@ final class Updater {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "sviluppo"
     }
 
+    static var currentEdition: AppEdition {
+        AppEdition.fromAppMetadata(Bundle.main.infoDictionary ?? [:]) ?? .standard
+    }
+
+    static var appName: String { currentEdition.displayName }
+
+    static func buttonTitle(for release: ReleaseInfo, detailed: Bool = false) -> String {
+        if release.isUpgradeToX(from: currentEdition) { return "Upgrade to Disableton X" }
+        return detailed ? "Installa la versione \(release.version) e riavvia" : "Aggiorna a \(release.version)"
+    }
+
     static var currentBuild: String {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "-"
     }
@@ -51,7 +62,8 @@ final class Updater {
             } else if (response as? HTTPURLResponse)?.statusCode == 404 {
                 state = .upToDate
             } else if let data, let release = ReleaseInfo.parse(data) {
-                state = release.version > currentVersion ? .available(release) : .upToDate
+                state = release.isAvailable(after: currentVersion, edition: currentEdition)
+                    ? .available(release) : .upToDate
             } else {
                 state = .failed("Risposta di GitHub non riconosciuta")
             }
@@ -81,19 +93,12 @@ final class Updater {
                     return fail("Archivio non valido")
                 }
                 let newApp = unzipped.appendingPathComponent("Disableton.app")
-                guard let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")),
-                      info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
-                      (info["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init(string:)) == release.version
-                else {
-                    return fail("Il file scaricato non è la versione attesa di Disableton")
-                }
-                guard run("/usr/bin/codesign", ["--verify", "--deep", "--strict", newApp.path]) == 0 else {
-                    return fail("La firma dell'app scaricata non è valida")
-                }
+                guard let identifier = Bundle.main.bundleIdentifier else { return fail("Identificativo dell'app assente") }
+                try BundleUpgrade.validate(newApp, release: release, bundleIdentifier: identifier)
                 DispatchQueue.main.async {
                     // Ricontrollo finale: se nel frattempo è partita la musica, non si chiude l'app.
                     guard canInstall() else {
-                        failure("Installazione rimandata: Disableton sta suonando. Riprova a riproduzione ferma.")
+                        failure("Installazione rimandata: \(appName) sta suonando. Riprova a riproduzione ferma.")
                         return
                     }
                     log("Aggiornamento \(release.version) scaricato e verificato: installazione")
@@ -107,22 +112,8 @@ final class Updater {
 
     /// Uno script separato attende la chiusura dell'app, sostituisce il bundle e la riapre.
     private static func install(newApp: URL, work: URL, failure: (String) -> Void) {
-        let current = Bundle.main.bundleURL.path
-        let backup = current + ".precedente"
-        func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
-        let script = """
-        #!/bin/sh
-        while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.2; done
-        rm -rf \(q(backup))
-        if mv \(q(current)) \(q(backup)) && mv \(q(newApp.path)) \(q(current)); then
-          rm -rf \(q(backup))
-        else
-          [ -d \(q(backup)) ] && [ ! -d \(q(current)) ] && mv \(q(backup)) \(q(current))
-        fi
-        xattr -dr com.apple.quarantine \(q(current)) 2>/dev/null
-        open \(q(current))
-        rm -rf \(q(work.path))
-        """
+        let script = BundleUpgrade.installationScript(current: Bundle.main.bundleURL, replacement: newApp,
+                                                      work: work, parentPID: ProcessInfo.processInfo.processIdentifier)
         let scriptURL = work.appendingPathComponent("installa.sh")
         do {
             try script.write(to: scriptURL, atomically: true, encoding: .utf8)

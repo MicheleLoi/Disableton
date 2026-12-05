@@ -26,6 +26,8 @@ public enum ControlAction: Hashable, Sendable, Codable, CustomStringConvertible 
     /// Intensità della batteria dal vivo, comandata in continuo da un controller (manopola):
     /// 0 → 50%, 64 → 100%, 127 → 200% della forza dei colpi.
     case intensity
+    /// Intensità delle note suonate verso uno strumento (canale di uscita 1–16).
+    case instrumentIntensity(Int)
 
     /// Fattore di intensità per il valore di un controller (0…127).
     public static func intensityFactor(controllerValue value: UInt8) -> Double {
@@ -55,6 +57,9 @@ public enum ControlAction: Hashable, Sendable, Codable, CustomStringConvertible 
         case "panic": self = .panic
         case "start": self = .start
         case "intensity": self = .intensity
+        case "instrumentIntensity":
+            guard let n = number, (1...16).contains(n) else { return nil }
+            self = .instrumentIntensity(n)
         default: return nil
         }
     }
@@ -75,6 +80,7 @@ public enum ControlAction: Hashable, Sendable, Codable, CustomStringConvertible 
         case .panic: return "panic"
         case .start: return "start"
         case .intensity: return "intensity"
+        case let .instrumentIntensity(channel): return "instrumentIntensity:\(channel)"
         }
     }
 
@@ -141,6 +147,13 @@ public struct ControlMap: Codable, Equatable, Sendable {
     public func isIntensityController(_ message: MIDIMessage) -> Bool {
         guard case let .controlChange(channel, controller, _) = message else { return false }
         return match(.controlChange, channel: channel, number: controller) == .intensity
+    }
+
+    public func instrumentIntensityChannel(for message: MIDIMessage) -> Int? {
+        guard case let .controlChange(channel, controller, _) = message,
+              case let .instrumentIntensity(output)? = match(.controlChange, channel: channel, number: controller)
+        else { return nil }
+        return output
     }
 
     public func action(for message: MIDIMessage) -> ControlAction? {

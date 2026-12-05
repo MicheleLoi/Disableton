@@ -8,7 +8,7 @@ struct DisabletonApp: App {
     @StateObject private var model = AppModel()
 
     var body: some Scene {
-        WindowGroup("Disableton") {
+        WindowGroup(Updater.appName) {
             ContentView()
                 .environmentObject(model)
                 .frame(minWidth: 980, minHeight: 640)
@@ -85,10 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// ⌘Q mentre suona: chiede conferma.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let model = AppModel.shared, model.isPlaying else { return .terminateNow }
+        guard let model = AppModel.shared, model.isProducingSound else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "Disableton sta suonando"
-        alert.informativeText = "Chiudendo l'app la batteria si ferma subito. Chiudere comunque?"
+        alert.messageText = "\(Updater.appName) sta suonando"
+        alert.informativeText = "Chiudendo l'app la batteria e gli strumenti MIDI si fermano subito. Chiudere comunque?"
         alert.addButton(withTitle: "Non chiudere")
         alert.addButton(withTitle: "Chiudi")
         return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel

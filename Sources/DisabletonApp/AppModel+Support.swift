@@ -51,6 +51,7 @@ extension AppModel {
     }
 
     func applicationWillTerminate() {
+        shutdownEngine()
         log.log("Chiusura normale")
         try? FileManager.default.removeItem(at: sessionMarker)
     }
@@ -163,7 +164,21 @@ extension AppModel {
 
     // MARK: - Aggiornamenti
 
+    var updateConfirmationTitle: String {
+        guard case let .available(release) = updateState,
+              release.isUpgradeToX(from: Updater.currentEdition) else { return "Installare l'aggiornamento?" }
+        return "Upgrade to Disableton X?"
+    }
+
+    var updateConfirmationMessage: String {
+        if case let .available(release) = updateState, release.isUpgradeToX(from: Updater.currentEdition) {
+            return "Disableton verrà sostituito da Disableton X e riavviato. I tuoi groove, brani, comandi e impostazioni vengono conservati. La porta MIDI resta «Disableton», quindi gli ingressi di REAPER restano gli stessi. Ferma la riproduzione prima di installare."
+        }
+        return "\(Updater.appName) si chiuderà e si riaprirà aggiornato. Libreria e impostazioni restano invariate."
+    }
+
     func checkForUpdates(userInitiated: Bool) {
+        guard !confirmInstallUpdate else { return }
         if case .downloading = updateState { return }
         updateState = .checking
         Updater.check { [weak self] state in
@@ -193,8 +208,8 @@ extension AppModel {
 
     func installUpdate() {
         guard case let .available(release) = updateState else { return }
-        if snapshot?.status.transportRunning == true {
-            errorMessage = "Ferma prima la workstation (o il clock interno): l'aggiornamento riavvia l'app."
+        if isProducingSound {
+            errorMessage = "Ferma la batteria e rilascia tasti e sustain degli strumenti: l'aggiornamento riavvia l'app."
             return
         }
         guard Updater.canSelfInstall else {
@@ -204,7 +219,7 @@ extension AppModel {
         }
         updateState = .downloading(release)
         log.log("Download dell'aggiornamento \(release.version)")
-        Updater.downloadAndInstall(release, canInstall: { [weak self] in self?.isPlaying != true },
+        Updater.downloadAndInstall(release, canInstall: { [weak self] in self?.isProducingSound == false },
                                    log: { [weak self] in self?.log.log($0) }) { [weak self] message in
             self?.updateState = .failed(message)
             self?.errorMessage = message

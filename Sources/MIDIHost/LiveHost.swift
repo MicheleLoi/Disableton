@@ -31,6 +31,10 @@ public struct LiveSnapshot: Equatable {
     public var intensity: Double = 1
     /// Unità del metro in vigore (4 = quarti, 8 = ottavi).
     public var beatUnit: Int = 4
+    public var keyboardChannel: Int? = nil
+    public var keyboardActive: Bool = false
+    public var keyboardIntensities: [Int: Double] = [:]
+    public var lastInstrumentCC: String? = nil
 
     /// Nei metri composti (6/8, 9/8, 12/8) il battito percepito è la semiminima puntata:
     /// il suo tempo è 2/3 di quello in quarti mandato dal clock.
@@ -71,13 +75,22 @@ public final class LiveHost {
     private var outputDescription = ""
     private var synth: AnyObject?
     private var lastUnmapped: MIDIMessage?
+    private var keyboard: KeyboardRouter?
+    private var inputFilter: String?
+    private var lastInputScan: UInt64 = 0
+    private var ccLearnCapture: ((MIDIMessage) -> Void)?
+    private var ccLearnWaitsForRelease = false
+    private var learnedCCAwaitingRelease: InstrumentChannelSwitch?
 
     public init(songs: [EngineSong], controlMap: ControlMap, outputChannel: Int,
                 settings: PlaybackController.Settings, inputFilter: String?,
-                output: SoundOutput = .virtualPort, destinationFilter: String? = nil) throws {
+                output: SoundOutput = .virtualPort, destinationFilter: String? = nil,
+                keyboardRouting: KeyboardRoutingSettings? = nil) throws {
         let backend = try MIDIBackend(clientName: "Disableton")
         try backend.createVirtualSource(named: LiveHost.virtualPortName)
         self.backend = backend
+        self.inputFilter = inputFilter
+        self.keyboard = keyboardRouting.map { KeyboardRouter(settings: $0) }
         self.controller = PlaybackController(songs: songs, controlMap: controlMap,
                                              outputChannel: LiveHost.channelIndex(outputChannel),
                                              settings: settings) { _, _ in }
@@ -137,7 +150,11 @@ public final class LiveHost {
                             output: output,
                             outputDescription: outputDescription,
                             intensity: controller.engine.velocityScale,
-                            beatUnit: ts.beatUnit)
+                            beatUnit: ts.beatUnit,
+                            keyboardChannel: keyboard?.lowerChannel,
+                            keyboardActive: keyboard?.hasActiveNotes ?? false,
+                            keyboardIntensities: keyboard?.intensities ?? [:],
+                            lastInstrumentCC: keyboard?.lastSwitchMessage?.description)
     }
 
     // MARK: - Configurazione
@@ -145,18 +162,27 @@ public final class LiveHost {
     /// Aggiorna brani, comandi e impostazioni. Se sta suonando, i nuovi brani diventano
     /// effettivi allo Stop, per non disturbare l'esecuzione.
     public func update(songs: [EngineSong], controlMap: ControlMap, outputChannel: Int,
-                       settings: PlaybackController.Settings) {
+                       settings: PlaybackController.Settings, keyboardRouting: KeyboardRoutingSettings? = nil) {
         lock.lock(); defer { lock.unlock() }
         controller.controlMap = controlMap
         controller.settings = settings
         controller.engine.outputChannel = LiveHost.channelIndex(outputChannel)
         controller.replaceSongs(songs)
+        if let keyboardRouting {
+            if keyboard == nil { keyboard = KeyboardRouter(settings: keyboardRouting) }
+            keyboard?.configure(keyboardRouting, controlMap: controlMap)
+        } else if keyboard != nil {
+            silenceKeyboard()
+            keyboard = nil
+        }
     }
 
     /// Ricollega l'ingresso MIDI (nil = tutte le sorgenti).
     @discardableResult
     public func reconnect(inputFilter: String?) throws -> [String] {
         lock.lock(); defer { lock.unlock() }
+        silenceKeyboard()
+        self.inputFilter = inputFilter
         backend.disconnectAll()
         connected = try backend.connectSources(matching: inputFilter)
         return connected
@@ -193,6 +219,7 @@ public final class LiveHost {
 
     public func perform(_ action: ControlAction) {
         lock.lock(); defer { lock.unlock() }
+        if action == .panic { silenceKeyboard() }
         controller.perform(action, now: HostClock.nowNanos())
     }
 
@@ -202,10 +229,21 @@ public final class LiveHost {
         controller.engine.velocityScale = min(2, max(0.5, factor))
     }
 
+    public func setInstrumentIntensity(_ factor: Double, channel: Int) {
+        lock.lock(); defer { lock.unlock() }
+        keyboard?.setIntensity(factor, channel: channel)
+    }
+
+    public var hasActiveKeyboardNotes: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return keyboard?.hasActiveNotes ?? false
+    }
+
     /// Emergenza: silenzio immediato. Ferma ascolto e clock interno; con la workstation il groove
     /// si ferma subito (il trasporto della workstation continua, un nuovo comando fa ripartire).
     public func panic() {
         lock.lock(); defer { lock.unlock() }
+        silenceKeyboard()
         stopInternalLocked(now: HostClock.nowNanos())
         for m in controller.engine.silenceNow() { route(m, at: 0) }
     }
@@ -269,6 +307,7 @@ public final class LiveHost {
     /// (sulla coda principale) invece di essere eseguito.
     public func learnNext(_ handler: @escaping (MIDIMessage) -> Void) {
         lock.lock(); defer { lock.unlock() }
+        ccLearnCapture = nil
         learning = true
         controller.learnCapture = { [weak self] message in
             self?.learning = false
@@ -276,10 +315,20 @@ public final class LiveHost {
         }
     }
 
+    /// Only CC is captured; playing notes and releasing held notes remain possible.
+    public func learnNextCC(waitForRelease: Bool = false, _ handler: @escaping (MIDIMessage) -> Void) {
+        lock.lock(); defer { lock.unlock() }
+        controller.learnCapture = nil
+        learning = true
+        ccLearnWaitsForRelease = waitForRelease
+        ccLearnCapture = handler
+    }
+
     public func cancelLearn() {
         lock.lock(); defer { lock.unlock() }
         learning = false
         controller.learnCapture = nil
+        ccLearnCapture = nil
     }
 
     // MARK: - Interni
@@ -289,6 +338,7 @@ public final class LiveHost {
         let wasRunning = keepRunning
         keepRunning = false
         if wasRunning {
+            silenceKeyboard()
             for m in controller.engine.panic() { route(m, at: 0) }
         }
         if let s = synth { stopSynth(s) }
@@ -308,8 +358,40 @@ public final class LiveHost {
 
     private func receive(_ message: MIDIMessage, at time: UInt64) {
         lock.lock(); defer { lock.unlock() }
+        guard keepRunning else { return }
+        if let suppressed = learnedCCAwaitingRelease, suppressed.matches(message),
+           case let .controlChange(_, _, value) = message {
+            if value < 64 { learnedCCAwaitingRelease = nil }
+            return
+        }
+        if let capture = ccLearnCapture, case let .controlChange(_, _, value) = message {
+            ccLearnCapture = nil
+            learning = false
+            if ccLearnWaitsForRelease && value >= 64 { learnedCCAwaitingRelease = InstrumentChannelSwitch.learn(from: message) }
+            DispatchQueue.main.async { capture(message) }
+            return
+        }
+        if controller.learnCapture != nil, ControlBinding.learn(from: message, action: .fill) != nil {
+            if case let .noteOn(_, _, velocity) = message, velocity == 0 {
+                // A zero-velocity Note On is a release, not a learn gesture.
+            } else {
+                controller.handle(message, at: time, now: HostClock.nowNanos())
+                return
+            }
+        }
+        if let keyboard {
+            let result = keyboard.route(message, controlMap: controller.controlMap)
+            for event in result.messages { backend.sendToVirtualSource(event) }
+            guard result.forwardsToCommands else { return }
+            if controller.controlMap.action(for: message) == .panic { silenceKeyboard() }
+        }
         if internalMode != .none && LiveHost.isTransport(message) { return }
         controller.handle(message, at: time, now: HostClock.nowNanos())
+    }
+
+    private func silenceKeyboard() {
+        for message in keyboard?.panic() ?? [] { backend.sendToVirtualSource(message) }
+        learnedCCAwaitingRelease = nil
     }
 
     /// Un passo del thread di generazione; false = il thread deve terminare.
@@ -317,6 +399,15 @@ public final class LiveHost {
         lock.lock(); defer { lock.unlock() }
         guard keepRunning else { return false }
         let now = HostClock.nowNanos()
+        if keyboard != nil, now - lastInputScan > 1_000_000_000 {
+            lastInputScan = now
+            if backend.hasDisconnectedSource {
+                silenceKeyboard()
+                backend.disconnectAll()
+            }
+            _ = try? backend.connectSources(matching: inputFilter)
+            connected = backend.connectedSourceNames
+        }
         if var clock = internalClock {
             let ticks = clock.ticks(upTo: now)
             internalClock = clock

@@ -26,6 +26,12 @@ Uso:
   disableton e2e [--bpm 120]
       Prova della catena completa con una workstation e uno strumento simulati (porte virtuali).
 
+  disableton routing-selftest
+      Prova split, Hold/Instant, volumi, sustain e riconnessione attraverso CoreMIDI.
+
+  disableton upgrade-selftest --standard percorso/Disableton.app --x percorso/Disableton.app
+      Verifica i pacchetti e la sostituzione su copie temporanee, senza installare l'app.
+
   disableton demo [--dir cartella] | demo --export cartella
       Aggiunge brani e groove dimostrativi alla libreria, oppure li scrive come file .mid.
 
@@ -57,6 +63,8 @@ do {
     case "play": try runPlay(rest)
     case "selftest": try runSelfTest(rest)
     case "e2e": try runEndToEnd(rest)
+    case "routing-selftest": try runKeyboardEndToEnd()
+    case "upgrade-selftest": try runUpgradeTest(rest)
     case "demo": try runDemo(rest)
     case "help", "-h", "--help": print(usage)
     default:

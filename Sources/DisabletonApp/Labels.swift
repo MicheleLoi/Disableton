@@ -39,6 +39,7 @@ extension ControlAction {
         case .panic: return "Panic (spegni tutto)"
         case .start: return "Avvia (al tempo della workstation)"
         case .intensity: return "Intensità della batteria (manopola)"
+        case let .instrumentIntensity(channel): return "Volume strumento · canale \(channel) (manopola)"
         }
     }
 

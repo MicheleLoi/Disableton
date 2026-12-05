@@ -30,6 +30,61 @@ final class SupportTests: XCTestCase {
         XCTAssertNil(ReleaseInfo.parse(Data("{\"tag_name\":\"v1\"}".utf8)))
     }
 
+    func testXUpgradeAndSubsequentUpdates() throws {
+        let x = try release(name: "Disableton X 1.0.1", version: "1.0.1")
+        XCTAssertEqual(x.edition, .x)
+        XCTAssertTrue(x.isUpgradeToX(from: .standard))
+        XCTAssertFalse(x.isUpgradeToX(from: .x))
+        XCTAssertTrue(x.isAvailable(after: AppVersion([0, 1, 200]), edition: .standard))
+        XCTAssertTrue(x.isAvailable(after: AppVersion([1, 0, 0]), edition: .x))
+        XCTAssertFalse(x.isAvailable(after: x.version, edition: .x))
+        XCTAssertFalse(x.isAvailable(after: AppVersion([1, 0, 2]), edition: .x))
+        let standard = try release(name: "Disableton 2.0.0", version: "2.0.0")
+        XCTAssertTrue(standard.isAvailable(after: x.version, edition: .standard))
+        XCTAssertFalse(standard.isAvailable(after: x.version, edition: .x))
+        XCTAssertEqual(try release(name: "Disableton XYZ", version: "1.0.1").edition, .standard)
+    }
+
+    func testUpgradeVerifiesEditionVersionAndExistingIdentity() throws {
+        let x = try release(name: "Disableton X 1.0.1", version: "1.0.1")
+        let identifier = "app.disableton.Disableton"
+        var metadata: [String: Any] = ["CFBundleIdentifier": identifier,
+                                      "CFBundleShortVersionString": "1.0.1", "DisabletonEdition": "x"]
+        XCTAssertTrue(x.matchesAppMetadata(metadata, bundleIdentifier: identifier))
+        metadata.removeValue(forKey: "DisabletonEdition")
+        XCTAssertFalse(x.matchesAppMetadata(metadata, bundleIdentifier: identifier))
+        XCTAssertEqual(AppEdition.fromAppMetadata(metadata), .standard)
+        let standard = try release(name: "Disableton 1.0.1", version: "1.0.1")
+        XCTAssertTrue(standard.matchesAppMetadata(metadata, bundleIdentifier: identifier))
+        metadata["DisabletonEdition"] = "unknown"
+        XCTAssertFalse(standard.matchesAppMetadata(metadata, bundleIdentifier: identifier))
+        metadata["DisabletonEdition"] = "x"
+        metadata["CFBundleShortVersionString"] = "1.0.0"
+        XCTAssertFalse(x.matchesAppMetadata(metadata, bundleIdentifier: identifier))
+        metadata["CFBundleShortVersionString"] = "1.0.1"
+        metadata["CFBundleIdentifier"] = "app.other"
+        XCTAssertFalse(x.matchesAppMetadata(metadata, bundleIdentifier: identifier))
+    }
+
+    func testUpgradeDoesNotOfferDraftOrPrerelease() {
+        for flag in ["draft", "prerelease"] {
+            let json = """
+            {"tag_name":"v1.0.0","name":"Disableton X 1.0.0","\(flag)":true,
+             "assets":[{"name":"Disableton.zip","browser_download_url":"https://github.com/MicheleLoi/Disableton/releases/download/v1.0.0/Disableton.zip"}]}
+            """
+            XCTAssertNil(ReleaseInfo.parse(Data(json.utf8)))
+        }
+    }
+
+    private func release(name: String, version: String) throws -> ReleaseInfo {
+        let data = try JSONSerialization.data(withJSONObject: [
+            "tag_name": "v\(version)", "name": name,
+            "assets": [["name": "Disableton.zip", "browser_download_url":
+                "https://github.com/MicheleLoi/Disableton/releases/download/v\(version)/Disableton.zip"]]
+        ])
+        return try XCTUnwrap(ReleaseInfo.parse(data))
+    }
+
     func testEventLogKeepsRecentLinesAndWritesFile() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

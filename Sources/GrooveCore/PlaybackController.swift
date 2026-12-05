@@ -179,7 +179,7 @@ public final class PlaybackController {
             onStopNow?()
         case .panic: for m in engine.panic() { output(m, now) }
         case .start: startFromCommand(now: now)
-        case .intensity: break // comando continuo: gestito in `handle` con il valore del controller
+        case .intensity, .instrumentIntensity: break // Comandi continui, gestiti all'ingresso.
         }
         notifyIfNeeded()
     }

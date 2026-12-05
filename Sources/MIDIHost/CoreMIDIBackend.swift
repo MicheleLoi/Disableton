@@ -133,6 +133,15 @@ public final class MIDIBackend {
         connected.removeAll()
     }
 
+    public var hasDisconnectedSource: Bool {
+        let available = Set(MIDIBackend.sources.map { $0.ref })
+        return connected.contains { !available.contains($0) }
+    }
+
+    public var connectedSourceNames: [String] {
+        connected.map { MIDIBackend.displayName($0) }
+    }
+
     /// Crea la porta virtuale che gli strumenti vedranno come ingresso MIDI.
     public func createVirtualSource(named name: String) throws {
         let status = MIDISourceCreateWithProtocol(client, name as CFString, ._1_0, &virtualSource)
@@ -141,8 +150,18 @@ public final class MIDIBackend {
 
     /// Invia un messaggio dalla porta virtuale con timestamp (ns, 0 = subito).
     public func send(_ message: MIDIMessage, atNanos time: UInt64) {
-        let toVirtual = sendsToVirtualSource && virtualSource != 0
-        guard toVirtual || !destinations.isEmpty, let word = UMP.word(for: message) else { return }
+        send(message, atNanos: time, virtualOnly: false)
+    }
+
+    /// Keyboard instruments always use the existing virtual source, independently of drum output.
+    public func sendToVirtualSource(_ message: MIDIMessage, atNanos time: UInt64 = 0) {
+        send(message, atNanos: time, virtualOnly: true)
+    }
+
+    private func send(_ message: MIDIMessage, atNanos time: UInt64, virtualOnly: Bool) {
+        let toVirtual = (virtualOnly || sendsToVirtualSource) && virtualSource != 0
+        let targets = virtualOnly ? [] : destinations
+        guard toVirtual || !targets.isEmpty, let word = UMP.word(for: message) else { return }
         var w = word
         let timestamp: MIDITimeStamp = time == 0 ? 0 : HostClock.host(fromNanos: time)
         var list = MIDIEventList()
@@ -150,7 +169,7 @@ public final class MIDIBackend {
             let packet = MIDIEventListInit(listPointer, ._1_0)
             _ = MIDIEventListAdd(listPointer, MemoryLayout<MIDIEventList>.size, packet, timestamp, 1, &w)
             if toVirtual { _ = MIDIReceivedEventList(virtualSource, listPointer) }
-            for destination in destinations {
+            for destination in targets {
                 _ = MIDISendEventList(outputPort, destination, listPointer)
             }
         }
