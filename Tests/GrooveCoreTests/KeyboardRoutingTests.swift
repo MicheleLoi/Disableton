@@ -99,7 +99,7 @@ final class KeyboardRoutingTests: XCTestCase {
         }
         XCTAssertTrue(router.route(cc(80, 127, 15), controlMap: map).messages.isEmpty)
         XCTAssertEqual(router.route(cc(74, 100), controlMap: map).messages, [cc(74, 100, 2)])
-        XCTAssertEqual(router.intensities[3], 0.5)
+        XCTAssertEqual(router.intensities[3], 0)
     }
 
     func testSustainOnlyReachesLowerVoicesAndResetStillReachesAllInstruments() {
@@ -421,7 +421,7 @@ final class KeyboardRoutingTests: XCTestCase {
     func testInstrumentVolumeLearnedCCUsesEntireRangeAndDoesNotReachSynth() {
         let map = ControlMap(bindings: [ControlBinding(kind: .controlChange, channel: 4, number: 20, action: .instrumentIntensity(1))])
         let router = KeyboardRouter()
-        for (value, velocity): (UInt8, UInt8) in [(0, 40), (127, 127), (0, 40)] {
+        for (value, velocity): (UInt8, UInt8) in [(1, 40), (64, 80), (127, 127), (1, 40)] {
             let result = router.route(cc(20, value, 3), controlMap: map)
             XCTAssertTrue(result.messages.isEmpty)
             XCTAssertFalse(result.forwardsToCommands)

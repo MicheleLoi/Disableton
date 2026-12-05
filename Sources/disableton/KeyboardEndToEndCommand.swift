@@ -95,9 +95,14 @@ func runKeyboardEndToEnd() throws {
     try check(!host.hasActiveKeyboardNotes, "split senza note sospese dopo rilascio del sustain")
     host.panic(); clear()
 
-    try send([cc(20, 0), cc(21, 127), cc(22, 0), on(60), off(60), cc(80, 127, 15), on(62), off(62), on(72), off(72), cc(80, 0, 15)],
+    try send([cc(20, 1), cc(21, 127), cc(22, 1), on(60), off(60), cc(80, 127, 15), on(62), off(62), on(72), off(72), cc(80, 0, 15)],
              expecting: [on(60, 0, 50), off(60), on(62, 1, 127), off(62, 1), on(72, 2, 50), off(72, 2)],
              "tre volumi indipendenti via CC, senza inoltrare i CC di comando")
+    config.upperOctaveDown = true; update()
+    try send([on(72), cc(22, 0), on(74), cc(74, 91), off(72), cc(22, 1), off(74), on(75), off(75)],
+             expecting: [on(60, 2, 50), cc(74, 91, 2), off(60, 2), on(63, 2, 50), off(63, 2)],
+             "ottava alta trasposta: volume zero filtra solo i nuovi attacchi, CC e rilasci passano")
+    config.upperOctaveDown = false; update()
     for channel in 1...3 { host.setInstrumentIntensity(1, channel: channel) }
 
     config.splitEnabled = false; config.channelSwitch?.mode = .hold; update()

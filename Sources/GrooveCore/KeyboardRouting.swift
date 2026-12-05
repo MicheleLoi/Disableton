@@ -6,6 +6,7 @@ public struct KeyboardRoutingSettings: Codable, Equatable, Sendable {
     public var splitEnabled: Bool = false
     public var splitPoint: Int = 72
     public var lowerChannel: Int = 1
+    public var upperOctaveDown = false
     public var upperChannel: Int = 2
     public var channelSwitch: InstrumentChannelSwitch?
 
@@ -22,7 +23,7 @@ public struct KeyboardRoutingSettings: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case commandBoundary, splitEnabled, splitPoint, lowerChannel, upperChannel, channelSwitch
+        case commandBoundary, splitEnabled, splitPoint, lowerChannel, upperChannel, upperOctaveDown, channelSwitch
     }
 
     public init(from decoder: Decoder) throws {
@@ -31,6 +32,7 @@ public struct KeyboardRoutingSettings: Codable, Equatable, Sendable {
         splitEnabled = try c.decodeIfPresent(Bool.self, forKey: .splitEnabled) ?? false
         splitPoint = try c.decodeIfPresent(Int.self, forKey: .splitPoint) ?? 72
         lowerChannel = try c.decodeIfPresent(Int.self, forKey: .lowerChannel) ?? 1
+        upperOctaveDown = try c.decodeIfPresent(Bool.self, forKey: .upperOctaveDown) ?? false
         upperChannel = try c.decodeIfPresent(Int.self, forKey: .upperChannel) ?? 2
         channelSwitch = try c.decodeIfPresent(InstrumentChannelSwitch.self, forKey: .channelSwitch)
         self = normalized
@@ -85,7 +87,17 @@ public final class KeyboardRouter {
     }
 
     private struct Note: Hashable { var channel: UInt8; var number: UInt8 }
-    private struct Voice { var output: UInt8?; var isLowerZone: Bool }
+    private struct Voice {
+        var destination: Note?
+        var isLowerZone: Bool
+        var command = false
+        var output: UInt8? { destination?.channel }
+    }
+
+    /// MIDI values 1, 64 and 127 give 50%, 100% and 200% respectively.
+    public static func instrumentFactor(_ value: UInt8) -> Double {
+        value == 0 ? 0 : pow(2, (Double(value) - 64) / 63)
+    }
     public private(set) var settings: KeyboardRoutingSettings
     public private(set) var switchActive = false
     public private(set) var lastSwitchMessage: MIDIMessage?
@@ -115,7 +127,7 @@ public final class KeyboardRouter {
 
     public func setIntensity(_ factor: Double, channel: Int) {
         guard (1...16).contains(channel), factor.isFinite else { return }
-        intensities[channel] = min(2, max(0.5, factor))
+        intensities[channel] = factor == 0 ? 0 : min(2, max(0.5, factor))
     }
 
     public func configure(_ newSettings: KeyboardRoutingSettings, controlMap: ControlMap) {
@@ -137,13 +149,20 @@ public final class KeyboardRouter {
         case let .noteOn(ch, note, velocity) where velocity > 0:
             let input = Note(channel: ch, number: note)
             guard Int(note) >= settings.commandBoundary else {
-                pressed[input, default: []].append(Voice(output: nil, isLowerZone: false))
+                pressed[input, default: []].append(Voice(destination: nil, isLowerZone: false, command: true))
                 return Result(forwardsToCommands: true)
             }
             let isLowerZone = !settings.splitEnabled || Int(note) < settings.splitPoint
             let output = UInt8((isLowerZone ? lowerChannel : settings.upperChannel) - 1)
-            pressed[input, default: []].append(Voice(output: output, isLowerZone: isLowerZone))
-            sounding[Note(channel: output, number: note), default: 0] += 1
+            let factor = intensities[Int(output) + 1] ?? 1
+            let pitch = Int(note) - (!isLowerZone && settings.upperOctaveDown ? 12 : 0)
+            guard factor > 0, let number = UInt8(exactly: pitch) else {
+                pressed[input, default: []].append(Voice(destination: nil, isLowerZone: isLowerZone))
+                return Result()
+            }
+            let destination = Note(channel: output, number: number)
+            pressed[input, default: []].append(Voice(destination: destination, isLowerZone: isLowerZone))
+            sounding[destination, default: 0] += 1
             usedChannels.insert(output)
             var messages: [MIDIMessage] = []
             if isLowerZone, let value = sustain[ch], value >= 64,
@@ -155,29 +174,29 @@ public final class KeyboardRouter {
                 messages.append(.pitchBend(channel: output, value: value))
                 if value != 8192 { bentChannels[ch, default: []].insert(output) }
             }
-            let scaled = UInt8(min(127, max(1, Int((Double(velocity) * (intensities[Int(output) + 1] ?? 1)).rounded()))))
-            messages.append(.noteOn(channel: output, note: note, velocity: scaled))
+            let scaled = UInt8(min(127, max(1, Int((Double(velocity) * factor).rounded()))))
+            messages.append(.noteOn(channel: output, note: number, velocity: scaled))
             return Result(messages: messages)
         case let .noteOff(ch, note, velocity), let .noteOn(ch, note, velocity):
             let input = Note(channel: ch, number: note)
             guard var voices = pressed[input], !voices.isEmpty else { return Result() }
             let voice = voices.removeFirst()
             pressed[input] = voices.isEmpty ? nil : voices
-            guard let output = voice.output else { return Result(forwardsToCommands: true) }
-            let destination = Note(channel: output, number: note)
+            guard let destination = voice.destination else { return Result(forwardsToCommands: voice.command) }
             let count = max(0, (sounding[destination] ?? 1) - 1)
             sounding[destination] = count == 0 ? nil : count
-            return Result(messages: count == 0 ? [.noteOff(channel: output, note: note, velocity: velocity)] : [])
+            return Result(messages: count == 0 ? [.noteOff(channel: destination.channel, note: destination.number, velocity: velocity)] : [])
         case let .polyPressure(ch, note, pressure):
-            let channels = Set(pressed[Note(channel: ch, number: note), default: []].compactMap { $0.output })
-            return Result(messages: channels.sorted().map { .polyPressure(channel: $0, note: note, pressure: pressure) })
+            let notes = Set(pressed[Note(channel: ch, number: note), default: []].compactMap { $0.destination })
+            return Result(messages: notes.sorted { ($0.channel, $0.number) < ($1.channel, $1.number) }
+                .map { .polyPressure(channel: $0.channel, note: $0.number, pressure: pressure) })
         case let .controlChange(ch, cc, value):
             if let previous = previousSwitchAwaitingRelease, previous.matches(message) {
                 if value < 64 { previousSwitchAwaitingRelease = nil }
                 return Result()
             }
             if let output = controlMap.instrumentIntensityChannel(for: message) {
-                setIntensity(ControlAction.intensityFactor(controllerValue: value), channel: output)
+                setIntensity(Self.instrumentFactor(value), channel: output)
                 return Result(messages: releaseReservedSustain(channel: ch, controller: cc, value: value))
             }
             if controlMap.bindings.contains(where: {
