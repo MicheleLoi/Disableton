@@ -1,0 +1,127 @@
+import Foundation
+import GrooveCore
+
+#if canImport(CoreMIDI)
+import MIDIHost
+
+/// Fixed expected messages through actual CoreMIDI endpoints, without a keyboard or a DAW.
+func runKeyboardEndToEnd() throws {
+    let identifier = UUID().uuidString
+    let sourceName = "Disableton keyboard test \(identifier)"
+    let destinationName = "Disableton drum test \(identifier)"
+    let workstation = try MIDIBackend(clientName: sourceName)
+    try workstation.createVirtualSource(named: sourceName)
+    var config = KeyboardRoutingSettings()
+    config.channelSwitch = InstrumentChannelSwitch()
+    var map = ControlMap.default
+    for channel in 1...3 {
+        map.bindings.append(ControlBinding(kind: .controlChange, channel: 1, number: 19 + channel,
+                                          action: .instrumentIntensity(channel)))
+    }
+    let beat = Groove(name: "Beat", timeSignature: .fourFour, lengthTicks: 3840,
+                      events: [GrooveEvent(tick: 0, kind: .noteOn(note: 36, velocity: 90)),
+                               GrooveEvent(tick: 240, kind: .noteOff(note: 36))])
+    let songs = [EngineSong(name: "Test", slots: [EngineSlot(name: "Beat", groove: beat)])]
+    let host = try LiveHost(songs: songs, controlMap: map, outputChannel: 10,
+                            settings: PlaybackController.Settings(), inputFilter: sourceName,
+                            keyboardRouting: config)
+    defer { host.shutdown() }
+    let instrument = try MIDIBackend(clientName: "Keyboard receiver")
+    let drums = try MIDIBackend(clientName: "Drum receiver")
+    try drums.createVirtualDestination(named: destinationName)
+    let mutex = NSLock()
+    var received: [MIDIMessage] = []
+    var drumMessages: [MIDIMessage] = []
+    instrument.onMessage = { message, _ in mutex.lock(); received.append(message); mutex.unlock() }
+    drums.onMessage = { message, _ in mutex.lock(); drumMessages.append(message); mutex.unlock() }
+    _ = try instrument.connectSources(matching: LiveHost.virtualPortName)
+
+    func settle(_ duration: Double = 0.08) { RunLoop.current.run(until: Date().addingTimeInterval(duration)) }
+    func capture() -> [MIDIMessage] { mutex.lock(); defer { mutex.unlock() }; return received }
+    func clear() { settle(); mutex.lock(); received.removeAll(); drumMessages.removeAll(); mutex.unlock() }
+    func check(_ condition: Bool, _ label: String) throws {
+        if !condition { throw CLIError("routing-selftest: \(label)") }
+        print("OK: \(label)")
+    }
+    func send(_ messages: [MIDIMessage], expecting expected: [MIDIMessage], _ label: String) throws {
+        clear()
+        for message in messages { workstation.send(message, atNanos: 0) }
+        settle()
+        let actual = capture()
+        try check(actual == expected, "\(label)\(actual == expected ? "" : " — attesi: \(expected), ricevuti: \(actual)")")
+    }
+    func update() { host.update(songs: songs, controlMap: map, outputChannel: 10,
+                                settings: PlaybackController.Settings(), keyboardRouting: config) }
+    func on(_ note: UInt8, _ channel: UInt8 = 0, _ velocity: UInt8 = 100) -> MIDIMessage {
+        .noteOn(channel: channel, note: note, velocity: velocity)
+    }
+    func off(_ note: UInt8, _ channel: UInt8 = 0) -> MIDIMessage { .noteOff(channel: channel, note: note, velocity: 0) }
+    func cc(_ number: UInt8, _ value: UInt8, _ channel: UInt8 = 0) -> MIDIMessage {
+        .controlChange(channel: channel, controller: number, value: value)
+    }
+
+    try send([on(47, 15), off(47, 15), on(48), off(48), on(72), off(72)],
+             expecting: [on(48), off(48), on(72), off(72)], "confine C3, split disattivato, batteria ferma")
+    try send([on(60), cc(80, 127), cc(80, 100), cc(80, 0), on(62), off(60), off(62)],
+             expecting: [on(60), on(62, 1), off(60), off(62, 1)], "Hold, ripetizioni CC e rilascio sul canale originale")
+    try send([cc(80, 127), cc(80, 0), on(64), off(64)],
+             expecting: [on(64), off(64)], "seconda pressione Hold torna al canale 1")
+
+    config.splitEnabled = true; config.upperChannel = 3; update()
+    try send([on(71), on(72), off(71), off(72)],
+             expecting: [on(71), on(72, 2), off(71), off(72, 2)], "split C5 con canali indipendenti")
+    config.channelSwitch?.mode = .instant; update()
+    try send([cc(80, 127), on(60), on(72), cc(80, 0), off(60), off(72), on(62), off(62)],
+             expecting: [on(60, 1), on(72, 2), off(60, 1), off(72, 2), on(62), off(62)],
+             "Instant interessa solo la zona bassa e torna al rilascio")
+
+    try send([cc(20, 0), cc(21, 127), cc(22, 0), on(60), off(60), cc(80, 127), on(62), off(62), on(72), off(72), cc(80, 0)],
+             expecting: [on(60, 0, 50), off(60), on(62, 1, 127), off(62, 1), on(72, 2, 50), off(72, 2)],
+             "tre volumi indipendenti via CC, senza inoltrare i CC di comando")
+    for channel in 1...3 { host.setInstrumentIntensity(1, channel: channel) }
+
+    config.splitEnabled = false; config.channelSwitch?.mode = .hold; update()
+    try send([on(60), cc(64, 127), off(60), cc(80, 127), cc(80, 0), on(62), off(62), cc(64, 0)],
+             expecting: [on(60), cc(64, 127), off(60), cc(64, 127, 1), on(62, 1), off(62, 1), cc(64, 0), cc(64, 0, 1)],
+             "sustain rilasciato anche sullo strumento precedente")
+    try check(!host.hasActiveKeyboardNotes, "nessuna nota sospesa dopo sustain")
+    host.panic(); clear()
+
+    var learned: MIDIMessage?
+    host.learnNextCC { learned = $0 }
+    try send([on(60), off(60), cc(82, 127), cc(82, 0)], expecting: [on(60), off(60)],
+             "Impara CC ignora le note e consuma il gesto del pulsante")
+    try check(learned == cc(82, 127), "Impara cattura il CC e il canale corretti")
+    config.channelSwitch = InstrumentChannelSwitch.learn(from: learned!)
+    update()
+    try send([cc(82, 127), cc(82, 0), on(60), off(60)], expecting: [on(60, 1), off(60, 1)],
+             "il CC imparato cambia strumento")
+
+    host.panic(); clear()
+    _ = host.configureOutput(.midiDestination, destinationFilter: destinationName)
+    clear()
+    workstation.send(.start, atNanos: 0)
+    workstation.send(.timingClock, atNanos: HostClock.nowNanos())
+    workstation.send(on(60), atNanos: 0)
+    settle()
+    let keyboardMessages = capture()
+    mutex.lock(); let separateDrums = drumMessages; mutex.unlock()
+    try check(keyboardMessages.contains(on(60)) && !keyboardMessages.contains(on(36, 9, 90)),
+              "tastiera sulla porta Disableton anche con batteria diretta altrove")
+    try check(separateDrums.contains(on(36, 9, 90)) && !separateDrums.contains(on(60)),
+              "groove sul canale 10, tastiera esclusa dall'uscita batteria")
+    workstation.send(.stop, atNanos: 0)
+    settle(); clear()
+    _ = try host.reconnect(inputFilter: sourceName)
+    settle()
+    try check(capture().contains(off(60)) && !host.hasActiveKeyboardNotes, "riconnessione rilascia le note tenute")
+    try send([on(62), off(62)], expecting: [on(62), off(62)], "tastiera funziona dopo la riconnessione")
+    clear(); workstation.send(on(60), atNanos: 0); settle(); clear()
+    host.shutdown(); settle()
+    try check(capture().contains(off(60)), "chiusura rilascia le note della tastiera")
+    try send([on(64)], expecting: [], "nessun nuovo invio dopo shutdown")
+    print("Esito: OK — instradamento Disableton X attraverso CoreMIDI")
+}
+#else
+func runKeyboardEndToEnd() throws { throw CLIError("comando disponibile solo su macOS") }
+#endif

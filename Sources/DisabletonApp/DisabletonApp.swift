@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let model = AppModel.shared, model.isProducingSound else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "\(Updater.appName) sta suonando"
-        alert.informativeText = "Chiudendo l'app la batteria si ferma subito. Chiudere comunque?"
+        alert.informativeText = "Chiudendo l'app la batteria e gli strumenti MIDI si fermano subito. Chiudere comunque?"
         alert.addButton(withTitle: "Non chiudere")
         alert.addButton(withTitle: "Chiudi")
         return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel

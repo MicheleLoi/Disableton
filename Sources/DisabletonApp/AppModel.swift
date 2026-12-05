@@ -122,6 +122,13 @@ final class AppModel: ObservableObject {
         }
         store = openedStore
         var loaded = openedStore?.library ?? Library()
+        // Disposable CI screenshot fixture; never enabled in an ordinary app launch.
+        let environment = ProcessInfo.processInfo.environment
+        if environment["DISABLETON_AUTOMATION"] == "1", environment["DISABLETON_ROUTING_DEMO"] == "1" {
+            loaded.performance.keyboardRouting.channelSwitch = InstrumentChannelSwitch()
+            loaded.performance.keyboardRouting.splitEnabled = true
+            loaded.performance.keyboardRouting.upperChannel = 3
+        }
         // Gli intro rimasti «Ripetuto» (versioni precedenti) passano a «Una volta, poi il successivo».
         let fixedIntros = loaded.fixIntroSlots()
         if fixedIntros > 0, let store = openedStore {
@@ -133,7 +140,6 @@ final class AppModel: ObservableObject {
         selectedSongID = library.songs.first?.id
         selectedSlotID = library.songs.first?.slots.dropFirst().first?.id
         // Usato dalla verifica automatica per fotografare ogni vista.
-        let environment = ProcessInfo.processInfo.environment
         if let raw = environment["DISABLETON_MODE"], let initial = AppMode(rawValue: raw) { mode = initial }
         if environment["DISABLETON_SETTINGS"] == "1" { showSettings = true }
         logStartup()
@@ -837,7 +843,10 @@ final class AppModel: ObservableObject {
         case let .existing(i): action = library.controlMap.bindings.indices.contains(i) ? library.controlMap.bindings[i].action : nil
         case .instrumentChannel: action = nil
         }
-        let capture: (MIDIMessage) -> Void = { [weak self] message in self?.finishLearn(message) }
+        let capture: (MIDIMessage) -> Void = { [weak self] message in
+            guard let self, self.learningTarget == target else { return }
+            self.finishLearn(message)
+        }
         if case .instrumentIntensity? = action { host.learnNextCC(capture) }
         else { host.learnNext(capture) }
     }

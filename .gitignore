@@ -4,3 +4,5 @@
 DerivedData/
 .DS_Store
 Package.resolved
+dist/
+dist-x/
