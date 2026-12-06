@@ -1,0 +1,21 @@
+name: Pubblica libreria groove
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  libreria:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aggiorna il pacchetto della release corrente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          python3 scripts/genera-libreria.py "$RUNNER_TEMP/groove"
+          (cd "$RUNNER_TEMP/groove" && python3 -m zipfile -c "$RUNNER_TEMP/Libreria-groove.zip" *)
+          python3 -m zipfile -t "$RUNNER_TEMP/Libreria-groove.zip"
+          gh release upload "$tag" "$RUNNER_TEMP/Libreria-groove.zip" --clobber
