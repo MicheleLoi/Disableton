@@ -25,6 +25,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/en.lproj" "$APP/Contents
 for l in en it; do
   printf '"CFBundleName" = "%s";\n"CFBundleDisplayName" = "%s";\n' "$APP_NAME" "$APP_NAME" > "$APP/Contents/Resources/$l.lproj/InfoPlist.strings"
 done
+if [[ "$EDITION" == x ]]; then
+  cp -R "Resources/Intro brevi" "$APP/Contents/Resources/"
+fi
 cp "$BIN_DIR/DisabletonApp" "$APP/Contents/MacOS/Disableton"
 cp "$BIN_DIR/disableton" "$DIST_DIR/disableton"
 

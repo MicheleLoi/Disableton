@@ -120,6 +120,13 @@ final class AppModel: ObservableObject {
         } catch {
             openError = "Impossibile aprire la libreria: \(error)"
         }
+        if let openedStore, Updater.currentEdition == .x, let resources = Bundle.main.resourceURL {
+            do {
+                try openedStore.installShortIntros(from: resources.appendingPathComponent("Intro brevi", isDirectory: true))
+            } catch {
+                openError = "Impossibile aggiungere gli Intro brevi alla libreria: \(error)"
+            }
+        }
         store = openedStore
         var loaded = openedStore?.library ?? Library()
         // Disposable CI screenshot fixture; never enabled in an ordinary app launch.

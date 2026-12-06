@@ -144,6 +144,19 @@ jobs:
             wait "$PID" 2>/dev/null || true
             echo "Disableton X: vista $MODE avviata"
           done
+          python3 - <<'PYTHON'
+          import json
+          from pathlib import Path
+
+          bundled = Path("dist-x/Disableton.app/Contents/Resources/Intro brevi")
+          root = Path.home() / "Library/Application Support/Disableton"
+          library = json.loads((root / "library.json").read_text())
+          records = [g for g in library["grooves"] if g["name"].startswith("Intro brevi - ")]
+          assert len(records) == len(list(bundled.glob("*.mid"))) == 21
+          assert len({g["name"] for g in records}) == 21
+          for record in records:
+              assert (root / "grooves" / record["fileName"]).read_bytes() == (bundled / (record["name"] + ".mid")).read_bytes()
+          PYTHON
 
       - uses: actions/upload-artifact@v4
         with:

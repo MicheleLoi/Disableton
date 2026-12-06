@@ -188,6 +188,7 @@ public struct PerformanceSettings: Codable, Equatable, Sendable {
 
 public struct Library: Codable, Equatable, Sendable {
     public var formatVersion: Int
+    public var installedShortIntros = false
     public var grooves: [GrooveRecord]
     public var songs: [SongRecord]
     public var controlMap: ControlMap
@@ -206,10 +207,11 @@ public struct Library: Codable, Equatable, Sendable {
         self.performance = performance
     }
 
-    enum CodingKeys: String, CodingKey { case formatVersion, grooves, songs, controlMap, outputChannel, performance }
+    enum CodingKeys: String, CodingKey { case formatVersion, installedShortIntros, grooves, songs, controlMap, outputChannel, performance }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        installedShortIntros = try c.decodeIfPresent(Bool.self, forKey: .installedShortIntros) ?? false
         formatVersion = try c.decodeIfPresent(Int.self, forKey: .formatVersion) ?? 1
         grooves = try c.decodeIfPresent([GrooveRecord].self, forKey: .grooves) ?? []
         songs = try c.decodeIfPresent([SongRecord].self, forKey: .songs) ?? []
@@ -274,6 +276,35 @@ public final class LibraryStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(library).write(to: libraryURL, options: .atomic)
+    }
+
+    /// Installa la raccolta una volta per libreria, anche dopo un aggiornamento dell'app.
+    public func installShortIntros(from directory: URL) throws {
+        guard !library.installedShortIntros else { return }
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "mid" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        guard !files.isEmpty else { throw GrooveError.noNotes }
+        let previous = library
+        var added: [URL] = []
+        do {
+            for file in files {
+                let name = file.deletingPathExtension().lastPathComponent
+                if let existing = library.groove(named: name),
+                   FileManager.default.contentsEqual(atPath: file.path,
+                                                      andPath: groovesDirectory.appendingPathComponent(existing.fileName).path) {
+                    continue
+                }
+                let record = try importGroove(from: file, source: .imported)
+                added.append(groovesDirectory.appendingPathComponent(record.fileName))
+            }
+            library.installedShortIntros = true
+            try save()
+        } catch {
+            library = previous
+            for file in added { try? FileManager.default.removeItem(at: file) }
+            throw error
+        }
     }
 
     /// Copia un file MIDI nella libreria dopo averlo verificato.
