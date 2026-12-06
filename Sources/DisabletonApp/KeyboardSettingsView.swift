@@ -60,6 +60,7 @@ struct KeyboardSettingsView: View {
             Text("Le note inferiori restano riservate ai comandi e non arrivano agli strumenti.")
                 .font(.caption).foregroundColor(.secondary)
             MIDIChannelPicker(title: "Canale MIDI di partenza", channel: model.keyboardBinding(\.lowerChannel))
+            transposeControl("Trasposizione zona bassa", model.keyboardBinding(\.lowerTranspose))
             HStack {
                 Button(settings.splitEnabled ? "Disattiva secondo split" : "Attiva secondo split") {
                     model.keyboardBinding(\.splitEnabled).wrappedValue.toggle()
@@ -73,7 +74,7 @@ struct KeyboardSettingsView: View {
                 Stepper(value: model.keyboardBinding(\.splitPoint), in: (settings.commandBoundary + 1)...127) {
                     Text("Zona alta da: \(note(settings.splitPoint))")
                 }.frame(maxWidth: 390)
-                Toggle("Zona alta: un’ottava sotto", isOn: model.keyboardBinding(\.upperOctaveDown))
+                transposeControl("Trasposizione zona alta", model.keyboardBinding(\.upperTranspose))
                 MIDIChannelPicker(title: "Canale MIDI zona alta", channel: model.keyboardBinding(\.upperChannel))
             }
             Divider()
@@ -126,6 +127,14 @@ struct KeyboardSettingsView: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .onDisappear { if model.learningTarget == .instrumentChannel { model.cancelLearn() } }
+    }
+
+    private func transposeControl(_ title: String, _ amount: Binding<Int>) -> some View {
+        let value = amount.wrappedValue
+        let label = value > 0 ? "+\(value)" : String(value)
+        return Stepper(value: amount, in: KeyboardRoutingSettings.transposeRange) {
+            Text("\(title): \(label) semitoni")
+        }.frame(maxWidth: 390)
     }
 
     private func note(_ value: Int) -> String { "\(NoteName.korg(UInt8(value))) (\(value))" }

@@ -6,7 +6,9 @@ public struct KeyboardRoutingSettings: Codable, Equatable, Sendable {
     public var splitEnabled: Bool = false
     public var splitPoint: Int = 72
     public var lowerChannel: Int = 1
-    public var upperOctaveDown = false
+    public static let transposeRange = -24...24
+    public var lowerTranspose = 0
+    public var upperTranspose = 0
     public var upperChannel: Int = 2
     public var channelSwitch: InstrumentChannelSwitch?
 
@@ -18,13 +20,17 @@ public struct KeyboardRoutingSettings: Codable, Equatable, Sendable {
         result.splitPoint = min(127, max(result.commandBoundary + 1, splitPoint))
         result.lowerChannel = min(16, max(1, lowerChannel))
         result.upperChannel = min(16, max(1, upperChannel))
+        result.lowerTranspose = min(Self.transposeRange.upperBound, max(Self.transposeRange.lowerBound, lowerTranspose))
+        result.upperTranspose = min(Self.transposeRange.upperBound, max(Self.transposeRange.lowerBound, upperTranspose))
         result.channelSwitch = channelSwitch?.normalized
         return result
     }
 
     private enum CodingKeys: String, CodingKey {
-        case commandBoundary, splitEnabled, splitPoint, lowerChannel, upperChannel, upperOctaveDown, channelSwitch
+        case commandBoundary, splitEnabled, splitPoint, lowerChannel, upperChannel, lowerTranspose, upperTranspose, channelSwitch
     }
+
+    private enum LegacyKeys: String, CodingKey { case upperOctaveDown }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -32,7 +38,13 @@ public struct KeyboardRoutingSettings: Codable, Equatable, Sendable {
         splitEnabled = try c.decodeIfPresent(Bool.self, forKey: .splitEnabled) ?? false
         splitPoint = try c.decodeIfPresent(Int.self, forKey: .splitPoint) ?? 72
         lowerChannel = try c.decodeIfPresent(Int.self, forKey: .lowerChannel) ?? 1
-        upperOctaveDown = try c.decodeIfPresent(Bool.self, forKey: .upperOctaveDown) ?? false
+        lowerTranspose = try c.decodeIfPresent(Int.self, forKey: .lowerTranspose) ?? 0
+        if let value = try c.decodeIfPresent(Int.self, forKey: .upperTranspose) {
+            upperTranspose = value
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+            upperTranspose = (try legacy.decodeIfPresent(Bool.self, forKey: .upperOctaveDown) ?? false) ? -12 : 0
+        }
         upperChannel = try c.decodeIfPresent(Int.self, forKey: .upperChannel) ?? 2
         channelSwitch = try c.decodeIfPresent(InstrumentChannelSwitch.self, forKey: .channelSwitch)
         self = normalized
@@ -155,11 +167,12 @@ public final class KeyboardRouter {
             let isLowerZone = !settings.splitEnabled || Int(note) < settings.splitPoint
             let output = UInt8((isLowerZone ? lowerChannel : settings.upperChannel) - 1)
             let factor = intensities[Int(output) + 1] ?? 1
-            let pitch = Int(note) - (!isLowerZone && settings.upperOctaveDown ? 12 : 0)
-            guard factor > 0, let number = UInt8(exactly: pitch) else {
+            let pitch = Int(note) + (isLowerZone ? settings.lowerTranspose : settings.upperTranspose)
+            guard factor > 0, (0...127).contains(pitch) else {
                 pressed[input, default: []].append(Voice(destination: nil, isLowerZone: isLowerZone))
                 return Result()
             }
+            let number = UInt8(pitch)
             let destination = Note(channel: output, number: number)
             pressed[input, default: []].append(Voice(destination: destination, isLowerZone: isLowerZone))
             sounding[destination, default: 0] += 1
