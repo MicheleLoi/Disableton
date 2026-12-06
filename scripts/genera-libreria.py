@@ -259,6 +259,5 @@ for st in STYLES:
     build(st)
 
 resources = Path(__file__).resolve().parents[1] / 'Resources'
-for folder in ('Intro brevi', 'Pop-rock'):
-    shutil.copytree(resources / folder, Path(OUT) / folder, dirs_exist_ok=True)
+shutil.copytree(resources / 'Intro brevi', Path(OUT) / 'Intro brevi', dirs_exist_ok=True)
 print('ok')
