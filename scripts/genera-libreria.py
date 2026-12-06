@@ -4,6 +4,8 @@ Uso: python3 scripts/genera-libreria.py <cartella di uscita>
 Griglia: 16 passi per battuta in 4/4 (sedicesimi), 12 passi in 12/8 (ottavi).
 Simboli: X accento, x normale, - medio, g ghost, . pausa."""
 import struct, random, os, sys
+import shutil
+from pathlib import Path
 OUT = sys.argv[1]
 PPQ = 960
 N = dict(K=36, S=38, R=37, CL=39, H=42, P=44, O=46, Y=51, B=53, C=49, D=57, T=54,
@@ -255,4 +257,8 @@ STYLES += [
 
 for st in STYLES:
     build(st)
+
+resources = Path(__file__).resolve().parents[1] / 'Resources'
+for folder in ('Intro brevi', 'Pop-rock'):
+    shutil.copytree(resources / folder, Path(OUT) / folder, dirs_exist_ok=True)
 print('ok')
