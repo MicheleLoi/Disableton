@@ -169,7 +169,7 @@ struct InstrumentVolumeControls: View {
                         .disabled(model.learningTarget != nil)
                 }
             }
-            Text("A zero le nuove note tacciono e i CC restano attivi. Da 1 a 127 regoli la forza delle nuove note dal 50% al 200%. Per una manopola usa Comandi → Aggiungi comando → Volume strumento. I volumi sono separati per canale e ripartono da 100% all'avvio.")
+            Text("A zero si fermano le nuove note e i CC diretti allo strumento. Il pitch bend e il comando volume restano attivi. Da 1 a 127 regoli la forza delle nuove note dal 50% al 200%. Per una manopola usa Comandi → Aggiungi comando → Volume strumento. I volumi sono separati per canale e ripartono da 100% all'avvio.")
                 .font(.caption).foregroundColor(.secondary)
             if case let .new(.instrumentIntensity(channel))? = model.learningTarget {
                 HStack {

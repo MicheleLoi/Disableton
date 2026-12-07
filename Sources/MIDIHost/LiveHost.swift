@@ -231,7 +231,9 @@ public final class LiveHost {
 
     public func setInstrumentIntensity(_ factor: Double, channel: Int) {
         lock.lock(); defer { lock.unlock() }
-        keyboard?.setIntensity(factor, channel: channel)
+        for event in keyboard?.setIntensity(factor, channel: channel) ?? [] {
+            backend.sendToVirtualSource(event)
+        }
     }
 
     public var hasActiveKeyboardNotes: Bool {

@@ -137,9 +137,16 @@ public final class KeyboardRouter {
         !sounding.isEmpty || sustainedChannels.values.contains { !$0.isEmpty }
     }
 
-    public func setIntensity(_ factor: Double, channel: Int) {
-        guard (1...16).contains(channel), factor.isFinite else { return }
+    @discardableResult
+    public func setIntensity(_ factor: Double, channel: Int) -> [MIDIMessage] {
+        guard (1...16).contains(channel), factor.isFinite else { return [] }
         intensities[channel] = factor == 0 ? 0 : min(2, max(0.5, factor))
+        let output = UInt8(channel - 1)
+        guard factor == 0, sustainedChannels.values.contains(where: { $0.contains(output) }) else { return [] }
+        for input in Array(sustainedChannels.keys) {
+            sustainedChannels[input]?.remove(output)
+        }
+        return [.controlChange(channel: output, controller: 64, value: 0)]
     }
 
     public func configure(_ newSettings: KeyboardRoutingSettings, controlMap: ControlMap) {
@@ -209,8 +216,8 @@ public final class KeyboardRouter {
                 return Result()
             }
             if let output = controlMap.instrumentIntensityChannel(for: message) {
-                setIntensity(Self.instrumentFactor(value), channel: output)
-                return Result(messages: releaseReservedSustain(channel: ch, controller: cc, value: value))
+                let releases = setIntensity(Self.instrumentFactor(value), channel: output)
+                return Result(messages: releases + releaseReservedSustain(channel: ch, controller: cc, value: value))
             }
             if controlMap.bindings.contains(where: {
                 $0.kind == .controlChange && $0.channel == Int(ch) + 1 && ($0.number == nil || $0.number == Int(cc))
@@ -229,10 +236,11 @@ public final class KeyboardRouter {
             if cc == 120 || cc == 123 { return Result(messages: panic()) }
             // With a split, parameter CCs (including mod wheel) belong to the upper
             // instrument; sustain belongs to lower voices, including previous ones.
-            let channels: Set<UInt8>
+            var channels: Set<UInt8>
             if cc == 64 { channels = sustainDestinations(for: ch) }
             else if cc == 121 { channels = destinations(for: ch).union(bentChannels[ch, default: []]) }
             else { channels = [UInt8((settings.splitEnabled ? settings.upperChannel : lowerChannel) - 1)] }
+            channels = channels.filter { intensities[Int($0) + 1] != 0 }
             usedChannels.formUnion(channels)
             if cc == 64 {
                 sustain[ch] = value
@@ -241,7 +249,7 @@ public final class KeyboardRouter {
                 sustain[ch] = nil
                 sustainedChannels[ch] = nil
                 bends[ch] = nil
-                bentChannels[ch] = nil
+                bentChannels[ch]?.subtract(channels)
             }
             return Result(messages: channels.sorted().map { .controlChange(channel: $0, controller: cc, value: value) })
         case let .pitchBend(ch, value):

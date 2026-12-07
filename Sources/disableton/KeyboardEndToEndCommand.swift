@@ -100,8 +100,8 @@ func runKeyboardEndToEnd() throws {
              "tre volumi indipendenti via CC, senza inoltrare i CC di comando")
     config.upperTranspose = -12; update()
     try send([on(72), cc(22, 0), on(74), cc(74, 91), off(72), cc(22, 1), off(74), on(75), off(75)],
-             expecting: [on(60, 2, 50), cc(74, 91, 2), off(60, 2), on(63, 2, 50), off(63, 2)],
-             "ottava alta trasposta: volume zero filtra solo i nuovi attacchi, CC e rilasci passano")
+             expecting: [on(60, 2, 50), off(60, 2), on(63, 2, 50), off(63, 2)],
+             "ottava alta trasposta: volume zero blocca nuovi attacchi e CC; i rilasci passano")
     config.upperTranspose = 0; update()
     for channel in 1...3 { host.setInstrumentIntensity(1, channel: channel) }
 

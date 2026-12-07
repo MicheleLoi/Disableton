@@ -93,7 +93,7 @@ CC, che appare tra gli altri controlli e può essere reimparata o eliminata.
 Sono disponibili anche i cursori in **Comandi → Volumi degli strumenti** e nelle
 impostazioni della tastiera.
 
-Al valore **0** il canale ignora i nuovi attacchi. Le note già suonate decadono normalmente e i controlli MIDI continuano a funzionare. I valori **1–127** regolano il **50–200% della velocity delle
+Al valore **0** Disableton rilascia il sustain sul canale e sospende i nuovi attacchi e i CC diretti allo strumento. I rilasci delle note, il pitch bend e i comandi di Disableton restano attivi. Alzando il volume riprende l’inoltro dei nuovi CC. I valori **1–127** regolano il **50–200% della velocity delle
 nuove note**, con limite MIDI 1–127; non è il CC7 del mixer di REAPER e non modifica
 il volume di una nota già tenuta. Le manopole usano l'intero intervallo CC 0–127.
 Il pulsante **100%** ripristina la forza originale. Le associazioni si salvano;
