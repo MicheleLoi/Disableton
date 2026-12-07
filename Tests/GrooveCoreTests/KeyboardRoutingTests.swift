@@ -422,17 +422,33 @@ final class KeyboardRoutingTests: XCTestCase {
         let router = KeyboardRouter()
         _ = router.route(on(60))
         _ = router.route(cc(64, 127))
-        router.setIntensity(0, channel: 1)
+        XCTAssertEqual(router.setIntensity(0, channel: 1), [cc(64, 0)])
         XCTAssertEqual(router.route(off(60)).messages, [off(60)])
-        XCTAssertEqual(router.route(cc(74, 91)).messages, [cc(74, 91)])
-        XCTAssertEqual(router.route(cc(64, 0)).messages, [cc(64, 0)])
+        XCTAssertTrue(router.route(cc(74, 91)).messages.isEmpty)
+        let bend = MIDIMessage.pitchBend(channel: 0, value: 9100)
+        XCTAssertEqual(router.route(bend).messages, [bend])
+        XCTAssertTrue(router.route(cc(64, 0)).messages.isEmpty)
+        _ = router.route(.pitchBend(channel: 0, value: 8192))
         XCTAssertTrue(router.route(on(60)).messages.isEmpty)
         router.setIntensity(1, channel: 1)
-        XCTAssertEqual(router.route(on(60)).messages, [on(60)])
+        XCTAssertEqual(router.route(cc(74, 91)).messages, [cc(74, 91)])
+        XCTAssertEqual(router.route(on(60)).messages.last, on(60))
         let silentRelease = router.route(off(60))
         XCTAssertTrue(silentRelease.messages.isEmpty)
         XCTAssertFalse(silentRelease.forwardsToCommands)
         XCTAssertEqual(router.route(off(60)).messages, [off(60)])
+    }
+
+    func testLearnedVolumeGatesOnlyItsSplitDestination() {
+        let map = ControlMap(bindings: [ControlBinding(kind: .controlChange, channel: 1, number: 20, action: .instrumentIntensity(2))])
+        let router = KeyboardRouter(settings: settings(split: true))
+        _ = router.route(cc(20, 0), controlMap: map)
+        XCTAssertTrue(router.route(cc(1, 100)).messages.isEmpty)
+        XCTAssertEqual(router.route(cc(64, 127)).messages, [cc(64, 127)])
+        XCTAssertEqual(router.route(.pitchBend(channel: 0, value: 9000)).messages,
+                       [.pitchBend(channel: 1, value: 9000)])
+        _ = router.route(cc(20, 1), controlMap: map)
+        XCTAssertEqual(router.route(cc(1, 100)).messages, [cc(1, 100, 1)])
     }
 
     func testTransposeByZoneSwitchAndUnsplitKeyboard() {
