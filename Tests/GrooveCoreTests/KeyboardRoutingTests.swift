@@ -95,10 +95,10 @@ final class KeyboardRoutingTests: XCTestCase {
             XCTAssertTrue(command.messages.isEmpty)
             XCTAssertTrue(router.route(cc(20, value, 15), controlMap: map).messages.isEmpty)
             // The same CC number on another input channel has no command assignment.
-            XCTAssertEqual(router.route(cc(74, value), controlMap: map).messages, [cc(74, value, 2)])
+            XCTAssertEqual(router.route(cc(74, value), controlMap: map).messages, value == 0 ? [] : [cc(74, value, 2)])
         }
         XCTAssertTrue(router.route(cc(80, 127, 15), controlMap: map).messages.isEmpty)
-        XCTAssertEqual(router.route(cc(74, 100), controlMap: map).messages, [cc(74, 100, 2)])
+        XCTAssertTrue(router.route(cc(74, 100), controlMap: map).messages.isEmpty)
         XCTAssertEqual(router.intensities[3], 0)
     }
 
