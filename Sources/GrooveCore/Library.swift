@@ -103,6 +103,15 @@ public struct SongRecord: Codable, Identifiable, Equatable, Sendable {
         self.autoStartSlot = autoStartSlot
     }
 
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(timeSignature, forKey: .timeSignature)
+        try c.encode(slots, forKey: .slots)
+        try c.encode(autoStartSlot, forKey: .autoStartSlot)
+    }
+
     enum CodingKeys: String, CodingKey { case id, name, timeSignature, slots, autoStartSlot }
 
     public init(from decoder: Decoder) throws {
@@ -371,6 +380,12 @@ public final class LibraryStore {
     public func engineSongs() throws -> [EngineSong] {
         try library.songs.map { song in
             let slots = try song.slots.map { slot -> EngineSlot in
+                if slot.grooveID == SlotRecord.emptyID {
+                    let silence = Groove(name: "Vuoto", timeSignature: song.timeSignature, lengthTicks: 1, events: [])
+                    var empty = EngineSlot(name: "Vuoto", groove: silence)
+                    empty.isEmpty = true
+                    return empty
+                }
                 guard let record = library.groove(id: slot.grooveID) else {
                     throw LibraryError.missingGroove(song: song.name, id: slot.grooveID)
                 }
@@ -378,7 +393,7 @@ public final class LibraryStore {
                                   mode: slot.mode, quantize: slot.quantize)
             }
             return EngineSong(name: song.name, timeSignature: song.timeSignature, slots: slots,
-                              autoStartSlot: song.autoStartSlot)
+                              autoStartSlot: song.autoStartSlot.flatMap { slots.indices.contains($0) && !slots[$0].isEmpty ? $0 : nil })
         }
     }
 }

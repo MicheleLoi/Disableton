@@ -42,6 +42,8 @@ public final class PlaybackController {
     public var onUnmappedMessage: ((MIDIMessage) -> Void)?
     /// Chiamato dopo uno «Stop» vero (es. per spegnere il clock interno e tornare a quello esterno).
     public var onStopNow: (() -> Void)?
+    /// Comandi REAPER sulla porta virtuale, indipendenti dall'uscita della batteria.
+    public var onReaperCommand: ((MIDIMessage) -> Void)?
     /// MIDI Learn: se impostato, il prossimo Note On / CC / Program Change viene passato qui
     /// invece di essere eseguito, e la cattura si disattiva.
     public var learnCapture: ((MIDIMessage) -> Void)?
@@ -178,6 +180,10 @@ public final class PlaybackController {
             stopTransport(now: now)
             onStopNow?()
         case .panic: for m in engine.panic() { output(m, now) }
+        case .reaperDivaPanic:
+            onReaperCommand?(.controlChange(channel: 9, controller: 118, value: 127))
+        case .reaperPanicAll:
+            onReaperCommand?(.controlChange(channel: 9, controller: 119, value: 127))
         case .start: startFromCommand(now: now)
         case .intensity, .instrumentIntensity: break // Comandi continui, gestiti all'ingresso.
         }

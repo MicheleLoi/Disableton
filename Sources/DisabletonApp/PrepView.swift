@@ -34,7 +34,7 @@ struct SetlistColumn: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Scaletta")
+            HStack { Text("Scaletta"); Spacer(); TransferMenu() }
                 .font(.headline)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -464,6 +464,7 @@ struct SlotInspector: View {
                     Text("Slot \(k + 1) · \(model.displayName(of: slot))").font(.headline)
 
                     Picker("Groove", selection: model.slotBinding(song: song.id, slot: slot.id, \.grooveID, fallback: slot.grooveID)) {
+                        if slot.grooveID == SlotRecord.emptyID { Text("Vuoto").tag(SlotRecord.emptyID) }
                         ForEach(model.library.grooves) { g in Text(g.name).tag(g.id) }
                     }
                     Picker("Comportamento", selection: model.slotBinding(song: song.id, slot: slot.id, \.mode, fallback: .loop)) {

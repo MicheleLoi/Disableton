@@ -962,7 +962,8 @@ final class AppModel: ObservableObject {
 
     /// Nome visualizzato di uno slot.
     func displayName(of slot: SlotRecord) -> String {
-        slot.name ?? library.groove(id: slot.grooveID)?.name ?? "groove mancante"
+        if slot.grooveID == SlotRecord.emptyID { return "Vuoto" }
+        return slot.name ?? library.groove(id: slot.grooveID)?.name ?? "groove mancante"
     }
 }
 #endif

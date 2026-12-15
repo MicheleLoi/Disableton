@@ -195,6 +195,8 @@ struct KeyButton: View {
         case .stopAtBarEnd: return "PAUSA"
         case .stopNow: return "STOP"
         case .panic: return "PANIC"
+        case .reaperDivaPanic: return "R2"
+        case .reaperPanicAll: return "F3"
         case .start: return "AVVIA"
         case .intensity: return "INT"
         case .instrumentIntensity: return "VOL"

@@ -23,6 +23,7 @@ public enum Quantize: String, Codable, Sendable, CaseIterable {
 }
 
 public struct EngineSlot: Sendable {
+    public var isEmpty = false
     public var name: String
     public var groove: Groove
     public var mode: SlotMode
@@ -147,7 +148,7 @@ public final class GrooveEngine {
     }
 
     public func trigger(slot index: Int) {
-        guard let song, song.slots.indices.contains(index) else { return }
+        guard let song, song.slots.indices.contains(index), !song.slots[index].isEmpty else { return }
         guard isRunning else { armedSlot = index; return }
         let slot = song.slots[index]
         if slot.mode == .loop, let seg = segment, seg.slotIndex == index, seg.mode == .loop {
@@ -386,7 +387,7 @@ public final class GrooveEngine {
 
     private func nextIndex(after index: Int) -> Int? {
         guard let song, index + 1 < song.slots.count else { return nil }
-        return index + 1
+        return ((index + 1)..<song.slots.count).first { !song.slots[$0].isEmpty }
     }
 
     private func stepLoopSlot(by step: Int) {
@@ -399,7 +400,7 @@ public final class GrooveEngine {
         var i = current ?? (step > 0 ? -1 : 0)
         for _ in 0..<n {
             i = ((i + step) % n + n) % n
-            if song.slots[i].mode == .loop {
+            if !song.slots[i].isEmpty && song.slots[i].mode == .loop {
                 trigger(slot: i)
                 return
             }

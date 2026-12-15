@@ -20,6 +20,8 @@ public enum ControlAction: Hashable, Sendable, Codable, CustomStringConvertible 
     /// Stop vero: la batteria si ferma subito e riparte solo con «Avvia» (o con lo Start della workstation).
     case stopNow
     case panic
+    case reaperDivaPanic
+    case reaperPanicAll
     /// Fa partire la batteria al tempo del clock della workstation, senza messaggio Start (es. in Combi).
     /// Ignorato se la batteria sta già suonando.
     case start
@@ -55,6 +57,8 @@ public enum ControlAction: Hashable, Sendable, Codable, CustomStringConvertible 
         case "stopAtBarEnd": self = .stopAtBarEnd
         case "stopNow": self = .stopNow
         case "panic": self = .panic
+        case "reaperDivaPanic": self = .reaperDivaPanic
+        case "reaperPanicAll": self = .reaperPanicAll
         case "start": self = .start
         case "intensity": self = .intensity
         case "instrumentIntensity":
@@ -78,6 +82,8 @@ public enum ControlAction: Hashable, Sendable, Codable, CustomStringConvertible 
         case .stopAtBarEnd: return "stopAtBarEnd"
         case .stopNow: return "stopNow"
         case .panic: return "panic"
+        case .reaperDivaPanic: return "reaperDivaPanic"
+        case .reaperPanicAll: return "reaperPanicAll"
         case .start: return "start"
         case .intensity: return "intensity"
         case let .instrumentIntensity(channel): return "instrumentIntensity:\(channel)"

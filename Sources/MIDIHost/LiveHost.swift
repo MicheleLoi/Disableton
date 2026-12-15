@@ -97,6 +97,9 @@ public final class LiveHost {
         controller.output = { [weak self] message, time in
             self?.route(message, at: time)
         }
+        controller.onReaperCommand = { [weak self] message in
+            self?.backend.sendToVirtualSource(message)
+        }
         backend.onMessage = { [weak self] message, time in
             self?.receive(message, at: time)
         }

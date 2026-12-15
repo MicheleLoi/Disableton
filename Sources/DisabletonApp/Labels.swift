@@ -37,6 +37,8 @@ extension ControlAction {
         case .stopAtBarEnd: return "Pausa a fine battuta (riprende a tempo)"
         case .stopNow: return "Stop (ferma; riparte con Avvia)"
         case .panic: return "Panic (spegni tutto)"
+        case .reaperDivaPanic: return "Sblocca nota su REAPER · Canale 2"
+        case .reaperPanicAll: return "Sblocca note su REAPER"
         case .start: return "Avvia (al tempo della workstation)"
         case .intensity: return "Intensità della batteria (manopola)"
         case let .instrumentIntensity(channel): return "Volume strumento · canale \(channel) (manopola)"
@@ -46,7 +48,8 @@ extension ControlAction {
     /// Azioni proposte nel menu "Aggiungi comando".
     static var menuChoices: [ControlAction] {
         [.start, .intensity, .fill, .ending, .nextSlot, .previousSlot, .stopAtBarEnd, .stopNow, .nextSong, .previousSong,
-         .selectSongFromProgram, .panic] + (0..<12).map { ControlAction.triggerSlot($0) }
+         .selectSongFromProgram, .panic, .reaperDivaPanic, .reaperPanicAll]
+            + (0..<12).map { ControlAction.triggerSlot($0) }
     }
 }
 

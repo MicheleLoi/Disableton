@@ -130,7 +130,10 @@ final class ControlMapTests: XCTestCase {
     }
 
     func testActionStringsRoundTrip() throws {
-        let actions: [ControlAction] = [.selectSong(2), .selectSongFromProgram, .triggerSlot(0), .fill, .panic, .nextSlot]
+        let actions: [ControlAction] = [
+            .selectSong(2), .selectSongFromProgram, .triggerSlot(0), .fill, .panic, .nextSlot,
+            .reaperDivaPanic, .reaperPanicAll,
+        ]
         for a in actions { XCTAssertEqual(ControlAction(string: a.description), a) }
         XCTAssertEqual(ControlAction(string: "triggerSlot:1"), .triggerSlot(0))
         let data = try JSONEncoder().encode(ControlMap.default)
@@ -144,6 +147,29 @@ final class ControlMapTests: XCTestCase {
 }
 
 final class PlaybackControllerTests: XCTestCase {
+    func testReaperCommandsAreOptInAndSendDistinctMessages() {
+        let commands: [ControlAction] = [.reaperDivaPanic, .reaperPanicAll]
+        XCTAssertFalse(ControlMap.default.bindings.contains { commands.contains($0.action) })
+
+        let map = ControlMap(bindings: [
+            ControlBinding(kind: .note, channel: 10, number: 42, action: .reaperDivaPanic),
+            ControlBinding(kind: .note, channel: 10, number: 43, action: .reaperPanicAll),
+        ])
+        let controller = PlaybackController(songs: [], controlMap: map) { _, _ in
+            XCTFail("Un comando di REAPER non deve passare per l'uscita della batteria")
+        }
+        var sent: [MIDIMessage] = []
+        controller.onReaperCommand = { sent.append($0) }
+        controller.perform(.reaperDivaPanic, now: 0)
+        controller.handle(.noteOn(channel: 9, note: 43, velocity: 127), at: 1, now: 1)
+        controller.handle(.noteOff(channel: 9, note: 43, velocity: 0), at: 2, now: 2)
+
+        XCTAssertEqual(sent, [
+            .controlChange(channel: 9, controller: 118, value: 127),
+            .controlChange(channel: 9, controller: 119, value: 127),
+        ])
+    }
+
     func testSendsGrooveInTimeWithClock() {
         let verse = groove("strofa", [(0, 36), (960, 38)])
         var sent: [(MIDIMessage, UInt64)] = []
