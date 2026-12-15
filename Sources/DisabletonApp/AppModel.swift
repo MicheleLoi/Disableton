@@ -25,6 +25,7 @@ final class AppModel: ObservableObject {
     /// Il modello dell'app (per il delegato dell'applicazione).
     static weak var shared: AppModel?
 
+    @Published var transferRequest: SongTransferRequest?
     @Published var library: Library {
         didSet {
             if library != oldValue { libraryChanged(from: oldValue) }

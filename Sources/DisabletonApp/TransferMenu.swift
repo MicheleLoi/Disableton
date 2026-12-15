@@ -2,7 +2,35 @@
 import SwiftUI
 import GrooveCore
 
+enum SongTransferRequest {
+    case importSongs, exportSongs
+}
+
+struct TransferActions: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Button("Importa brani…") { model.transferRequest = .importSongs }
+        Button("Esporta brani…") { model.transferRequest = .exportSongs }
+            .disabled(model.library.songs.isEmpty)
+    }
+}
+
 struct TransferMenu: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        Menu {
+            TransferActions(model: model)
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+        }
+        .fixedSize()
+        .help("Importa ed esporta brani")
+    }
+}
+
+struct TransferPresenter: View {
     @EnvironmentObject var model: AppModel
     @State private var selection = Set<UUID>()
     @State private var package: SongPackage?
@@ -11,22 +39,25 @@ struct TransferMenu: View {
     @State private var failure: String?
 
     var body: some View {
-        Menu {
-            Button("Importa brani…", action: openPackage)
-            Button("Esporta brani…") {
-                package = nil
-                selection = Set(model.library.songs.map(\.id))
-                failure = nil
-                showing = true
-            }.disabled(model.library.songs.isEmpty)
-        } label: {
-            Image(systemName: "arrow.up.arrow.down")
-        }
-        .fixedSize()
-        .help("Importa ed esporta brani")
+        Color.clear
+            .onChange(of: model.transferRequest) { request in
+                guard let request else { return }
+                model.transferRequest = nil
+                switch request {
+                case .importSongs:
+                    openPackage()
+                case .exportSongs:
+                    package = nil
+                    selection = Set(model.library.songs.map(\.id))
+                    failure = nil
+                    showing = true
+                }
+            }
         .sheet(isPresented: $showing) {
             VStack(alignment: .leading, spacing: 14) {
                 Text(package == nil ? "Esporta brani" : "Importa brani").font(.title2.bold())
+                Text("Accesso rapido in Preparazione · pulsante ↑↓ accanto a Scaletta")
+                    .font(.callout).foregroundColor(.secondary)
                 if let package {
                     Text("In fondo alla scaletta · \(package.songs.count) brani")
                     ScrollView {
@@ -83,6 +114,7 @@ struct TransferMenu: View {
 
     private func openPackage() {
         let panel = NSOpenPanel()
+        panel.message = "Accesso rapido in Preparazione · pulsante ↑↓ accanto a Scaletta"
         panel.allowedContentTypes = [.json]
         guard let store = model.store, panel.runModal() == .OK, let url = panel.url else { return }
         do {

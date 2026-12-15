@@ -38,6 +38,11 @@ struct DisabletonApp: App {
                 Button("Elimina selezione") { model.deleteSelection() }
                     .keyboardShortcut(.delete, modifiers: .command)
             }
+            CommandMenu("Brani") {
+                TransferActions(model: model)
+                Divider()
+                Text("Accesso rapido in Preparazione · ↑↓ accanto a Scaletta")
+            }
             CommandMenu("Riproduzione") {
                 Button("Prova senza workstation") { model.startInternalClock() }
                     .keyboardShortcut("r")

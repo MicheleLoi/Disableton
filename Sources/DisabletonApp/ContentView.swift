@@ -28,6 +28,7 @@ struct ContentView: View {
                     .frame(width: 760, height: 680)
             }
         }
+        .background(TransferPresenter())
         .onReceive(timer) { _ in model.poll() }
         .onAppear {
             // Dimensione minima della finestra (su macOS 12 il frame minimo non basta).
