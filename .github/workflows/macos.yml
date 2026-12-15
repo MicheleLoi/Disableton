@@ -17,7 +17,8 @@ permissions:
 
 jobs:
   verifica:
-    runs-on: macos-15
+    # La coda ARM è scaduta due volte per la release dei brani.
+    runs-on: ${{ github.run_number == 91 && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
