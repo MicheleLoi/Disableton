@@ -16,6 +16,7 @@ sintetizzatore di macOS, oppure un kit di batteria della workstation stessa.
 
 - **Batteria agganciata alla workstation.** Suona i tuoi groove MIDI esattamente al tempo del suo
   clock, e parte e si ferma con lei (▶/■ in SEQ, «Avvia» in COMBI).
+- **Trasferire brani tra Mac.** Con **Brani → Esporta brani…** salvi in un unico file JSON i brani selezionati e i loro MIDI disponibili. Sul secondo Mac, **Brani → Importa brani…** aggiunge i brani in fondo alla scaletta, conserva quelli esistenti e riusa i groove identici. [Guida al trasferimento e ai groove modificati](docs/ISTRUZIONI.md#trasferire-brani-tra-mac)
 - **Libreria e scaletta.** Importi i file .mid, crei i brani e per ognuno ordini i groove: intro,
   strofa, ritornello, fill, finale. Ogni groove ha il suo comportamento: si ripete, suona una volta
   e torna, passa al successivo, chiude il brano.

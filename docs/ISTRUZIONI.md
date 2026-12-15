@@ -15,6 +15,7 @@
 - [2. Collegare la workstation](#2-collegare-la-workstation)
 - [3. Dove suona la batteria](#3-dove-suona-la-batteria)
 - [4. Brani e groove (Preparazione)](#4-brani-e-groove-preparazione)
+  - [Trasferire brani tra Mac](#trasferire-brani-tra-mac)
 - [5. SEQ e COMBI sulla workstation](#5-seq-e-combi-sulla-workstation)
 - [6. Comandi dalla workstation](#6-comandi-dalla-workstation)
 - [7. Impara (MIDI Learn)](#7-impara-midi-learn)
@@ -164,6 +165,37 @@ Se la batteria si sovrappone a un altro ritmo, o **continua a suonare dopo che D
 ## 4. Brani e groove (Preparazione)
 
 La vista **Preparazione** (**⌘1**) ha tre colonne e, sotto, la libreria. Il pulsante **Scarica libreria di groove…** scarica la libreria pronta (pop-rock, soul, funk, jazz) nella cartella che scegli (proposta: Download) e la mostra nel Finder: scompattala e importa i file che ti servono con **Importa .mid…**. Le viste si cambiano dal selettore in alto (**Preparazione / Comandi / Palco**) o dal menu **Vista**.
+
+### Trasferire brani tra Mac
+
+Dalla versione 1.0.92 trovi il menu **Brani** nella barra dei menu di macOS, anche in **Comandi** e **Palco**. In **Preparazione** puoi aprire gli stessi comandi dal pulsante **↑↓** accanto a **Scaletta**. Nella 1.0.91 usa questo pulsante.
+
+1. Sul Mac di partenza scegli **Brani → Esporta brani…**. Inizialmente sono selezionati tutti i brani. Per trasferirne solo alcuni, premi **Nessuno** e spunta quelli che ti interessano.
+2. Premi **Esporta…**, salva il file **Brani Disableton.json** e trasferiscilo sull’altro Mac, per esempio con AirDrop.
+3. Sul Mac di destinazione scegli **Brani → Importa brani…** e apri il file JSON. Controlla l’elenco dei brani e il numero di groove già disponibili.
+4. Scegli come gestire ciascun groove mancante o diverso, poi premi **Importa**. La scelta vale per tutti gli slot che usano quel groove nei brani del pacchetto.
+
+Disableton aggiunge i brani in fondo alla scaletta. I brani esistenti conservano posizione e assegnazioni. Se un titolo è già presente, la nuova copia prende un suffisso come **(2)**. Importare due volte lo stesso pacchetto crea altre copie dei brani.
+
+#### Quale versione del groove usare
+
+Disableton riusa automaticamente un groove locale quando il MIDI è identico byte per byte e coincidono le impostazioni di lunghezza, taglio delle battute vuote iniziali, metro e mappa delle note. Il nome può essere diverso. Anche una differenza nei soli metadati del MIDI può far comparire la richiesta di scelta.
+
+| Scelta | Risultato nei brani importati |
+| --- | --- |
+| **Importa originale** | Usa la versione inclusa nel pacchetto, comprese le modifiche fatte sul Mac di partenza. La aggiunge alla libreria e, in caso di omonimia, le assegna un suffisso come **(2)**. |
+| **Sostituisci con** | Scegli un groove della libreria di destinazione. Gli slot importati useranno quel groove. |
+| **Lascia lo slot vuoto** | Conserva la posizione dello slot nella sequenza. Per completarlo in seguito, selezionalo in **Preparazione** e scegli un **Groove** nel pannello a destra. |
+
+**Esempio.** Sul Mac di partenza hai modificato il rullante di *Jazz Swing - Strofa*. Sul secondo Mac hai ancora la versione pubblicata. Con **Importa originale** ottieni *Jazz Swing - Strofa (2)* con il rullante modificato. I brani già presenti continuano a usare la versione pubblicata. Se vuoi usare quella versione anche nei brani in arrivo, selezionala sotto **Sostituisci con**.
+
+#### Cosa contiene il file JSON
+
+Il pacchetto conserva i brani, l’ordine e il comportamento degli slot e i groove utilizzati. Ogni file MIDI disponibile viene incorporato per intero in **Base64**, una codifica che rappresenta i dati binari come testo. Con **Importa originale**, Disableton ricostruisce gli stessi byte in un file `.mid` nella cartella `grooves/` e registra il groove nella libreria. Puoi usarlo anche in altri brani.
+
+Se il MIDI mancava già sul Mac di partenza, il pacchetto contiene solo le informazioni disponibili su quel groove. Se Disableton chiede come gestirlo, puoi scegliere un sostituto o lasciare lo slot vuoto. **Importa originale** compare solo quando il pacchetto contiene il MIDI.
+
+Per il trasferimento usa il JSON creato da **Esporta brani…**. Il file interno `library.json` contiene riferimenti ai MIDI salvati separatamente in `grooves/`. Le impostazioni MIDI generali e le assegnazioni dei comandi restano quelle del Mac di destinazione.
 
 ### La scaletta (colonna a sinistra)
 
