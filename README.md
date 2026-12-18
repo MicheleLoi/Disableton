@@ -39,6 +39,8 @@ sintetizzatore di macOS, oppure un kit di batteria della workstation stessa.
 intro, strofa, ritornello, 3 fill e finale):
 https://github.com/MicheleLoi/Disableton/releases/latest/download/Libreria-groove.zip
 
+Gli **Intro brevi** sono disponibili nella libreria scaricabile. Le nuove installazioni di Disableton X iniziano senza groove precaricati.
+
 ### Groove aggiuntivi
 
 Entrambi i set MIDI sono inclusi anche in **Libreria-groove.zip**, scaricabile da **Preparazione → Scarica libreria di groove…**.

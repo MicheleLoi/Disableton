@@ -18,7 +18,7 @@ permissions:
 jobs:
   verifica:
     # La coda ARM è scaduta due volte per la release dei brani.
-    runs-on: ${{ github.run_number == 92 && 'macos-15-intel' || 'macos-15' }}
+    runs-on: ${{ github.run_number >= 91 && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -145,18 +145,14 @@ jobs:
             wait "$PID" 2>/dev/null || true
             echo "Disableton X: vista $MODE avviata"
           done
+          test ! -d "dist-x/Disableton.app/Contents/Resources/Intro brevi"
           python3 - <<'PYTHON'
           import json
           from pathlib import Path
 
-          bundled = Path("dist-x/Disableton.app/Contents/Resources/Intro brevi")
           root = Path.home() / "Library/Application Support/Disableton"
           library = json.loads((root / "library.json").read_text())
-          records = [g for g in library["grooves"] if g["name"].startswith("Intro brevi - ")]
-          assert len(records) == len(list(bundled.glob("*.mid"))) == 21
-          assert len({g["name"] for g in records}) == 21
-          for record in records:
-              assert (root / "grooves" / record["fileName"]).read_bytes() == (bundled / (record["name"] + ".mid")).read_bytes()
+          assert not any(g["name"].startswith("Intro brevi - ") for g in library["grooves"])
           PYTHON
 
       - uses: actions/upload-artifact@v4
