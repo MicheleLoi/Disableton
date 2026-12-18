@@ -4,6 +4,7 @@ Uso: python3 scripts/genera-libreria.py <cartella di uscita>
 Griglia: 16 passi per battuta in 4/4 (sedicesimi), 12 passi in 12/8 (ottavi).
 Simboli: X accento, x normale, - medio, g ghost, . pausa."""
 import struct, random, os, sys
+from zipfile import ZipFile
 import shutil
 from pathlib import Path
 OUT = sys.argv[1]
@@ -260,4 +261,12 @@ for st in STYLES:
 
 resources = Path(__file__).resolve().parents[1] / 'Resources'
 shutil.copytree(resources / 'Intro brevi', Path(OUT) / 'Intro brevi', dirs_exist_ok=True)
+# Usa i MIDI verificati delle due versioni per mantenere anche le variazioni di esecuzione.
+for genre, archive in [('Jazz', 'Jazz-Swing-12-8.zip'), ('Soul', 'Soul-Gospel-44-MIDI.zip')]:
+    with ZipFile(resources / 'Groove-aggiuntivi' / archive) as grooves:
+        for name in grooves.namelist():
+            if Path(name).name != name or Path(name).suffix != '.mid':
+                raise ValueError(f'Voce inattesa in {archive}: {name}')
+            with (Path(OUT) / genre / name).open('xb') as destination:
+                destination.write(grooves.read(name))
 print('ok')

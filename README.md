@@ -35,11 +35,13 @@ sintetizzatore di macOS, oppure un kit di batteria della workstation stessa.
 **Scarica l'ultima versione:** https://github.com/MicheleLoi/Disableton/releases/latest/download/Disableton.zip
 (la prima volta aprila con clic destro → Apri).
 
-**Libreria di groove pronti** (pop-rock, soul, funk e jazz, anche terzinati: 21 stili, ognuno con
+**Libreria di groove pronti** (pop-rock, soul, funk e jazz, anche terzinati: 23 stili, ognuno con
 intro, strofa, ritornello, 3 fill e finale):
 https://github.com/MicheleLoi/Disableton/releases/latest/download/Libreria-groove.zip
 
 ### Groove aggiuntivi
+
+Entrambi i set MIDI sono inclusi anche in **Libreria-groove.zip**, scaricabile da **Preparazione → Scarica libreria di groove…**.
 
 - **[Jazz Swing 12/8 (7 MIDI)](Resources/Groove-aggiuntivi/Jazz-Swing-12-8.zip)**. Versione in metro composto del Jazz Swing in 4/4. Per sentire il battito a 50 BPM, imposta il clock MIDI a 75 BPM. Disableton mostra 50 accanto a ♩.
 - **[Soul Gospel 4/4 terzinato (7 MIDI)](Resources/Groove-aggiuntivi/Soul-Gospel-44-MIDI.zip)**. Versione del Soul Gospel 12/8 sulla stessa griglia in 4/4 del Jazz Swing. Puoi importare anche il [brano completo con i groove già organizzati](Resources/Groove-aggiuntivi/Soul-Gospel-44.json) da **Brani → Importa brani…**.
