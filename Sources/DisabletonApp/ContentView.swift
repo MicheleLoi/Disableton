@@ -130,6 +130,22 @@ struct ModeBar: View {
     }
 }
 
+struct MutedInstrumentWarning: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let muted = model.instrumentChannels.filter { model.snapshot?.keyboardIntensities[$0] == 0 }
+        if !muted.isEmpty {
+            let prefix = muted.count == 1 ? "Canale" : "Canali"
+            let numbers = muted.map(String.init).joined(separator: ", ")
+            Label("\(prefix) \(numbers) a 0% · Nuove note bloccate", systemImage: "exclamationmark.triangle.fill")
+                .font(.headline)
+                .foregroundColor(.orange)
+                .help("Alza il volume dello strumento con il controller o in Impostazioni → Volumi degli strumenti.")
+        }
+    }
+}
+
 struct TempoControl: View {
     @EnvironmentObject var model: AppModel
     var stage = false
@@ -179,6 +195,7 @@ struct StatusBar: View {
     var body: some View {
         VStack(spacing: 0) {
             mainRow
+            MutedInstrumentWarning().padding(.bottom, 4)
             if model.learningTarget != nil || model.notice != nil {
                 infoRow
             }

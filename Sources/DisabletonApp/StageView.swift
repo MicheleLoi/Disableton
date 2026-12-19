@@ -49,6 +49,7 @@ struct StageView: View {
                 .keyboardShortcut("f", modifiers: [.command, .control])
             }
 
+            MutedInstrumentWarning()
             Text(status?.songName ?? "–")
                 .font(.system(size: 76, weight: .heavy))
                 .lineLimit(1)
