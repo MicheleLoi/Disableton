@@ -81,8 +81,7 @@ struct StageView: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
                     Text("TEMPO").font(.system(size: 20, weight: .semibold)).foregroundColor(secondary)
-                    Text(snap?.tempoBPM.map { String(format: "%.0f", $0) } ?? "–")
-                        .font(.system(size: 72, weight: .heavy).monospacedDigit())
+                    TempoControl(stage: true)
                     if let dotted = snap?.dottedQuarterBPM {
                         Text(String(format: "♩. = %.0f", dotted))
                             .font(.system(size: 28, weight: .semibold).monospacedDigit())

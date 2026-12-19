@@ -84,7 +84,7 @@ Note utili:
 
 ### Provare senza workstation
 
-Per sentire i groove senza la workstation: pulsante **Prova senza workstation** nella barra in alto (o **⌘R**, o menu **Riproduzione**). Suona il brano selezionato con il clock interno; il tempo si imposta in **Impostazioni → Clock** («Prova senza workstation», da 40 a 240 BPM). Si ferma con **Ferma** / **Stop**. Mentre la workstation sta suonando, questa prova non parte.
+Per sentire i groove senza la workstation: pulsante **Prova senza workstation** nella barra in alto (o **⌘R**, o menu **Riproduzione**). Suona il brano selezionato con il clock interno; regola il tempo da 40 a 240 BPM con **−** e **+** accanto ai BPM in Preparazione, Comandi o Palco, oppure in **Impostazioni → Clock**. Durante l’ascolto di un singolo groove i pulsanti regolano il tempo di anteprima. Con il clock esterno regola il tempo sulla workstation. Si ferma con **Ferma** / **Stop**. Mentre la workstation sta suonando, questa prova non parte.
 
 ---
 

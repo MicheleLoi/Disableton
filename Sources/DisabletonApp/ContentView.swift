@@ -6,7 +6,8 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
-    private let timer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
+    // Lascia che AppKit gestisca i menu senza aggiornare i comandi durante il tracking.
+    private let timer = Timer.publish(every: 0.1, on: .main, in: .default).autoconnect()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -129,6 +130,48 @@ struct ModeBar: View {
     }
 }
 
+struct TempoControl: View {
+    @EnvironmentObject var model: AppModel
+    var stage = false
+
+    private var tempo: Binding<Double> {
+        model.snapshot?.previewing == true ? $model.previewBPM : $model.library.performance.internalBPM
+    }
+
+    var body: some View {
+        let snap = model.snapshot
+        let external = snap?.clockReceiving == true && snap?.internalClock != true && snap?.previewing != true
+        let bpm = external ? snap?.tempoBPM : tempo.wrappedValue
+        let value = bpm.map { String(format: external && !stage ? "%.1f" : "%.0f", $0) } ?? "–"
+        HStack(spacing: 5) {
+            if !external { adjust(-1) }
+            Text(stage ? value : value + " BPM")
+                .font(stage ? .system(size: 64, weight: .heavy).monospacedDigit() : .title3.weight(.bold).monospacedDigit())
+            if !external { adjust(1) }
+            if !stage, let dotted = snap?.dottedQuarterBPM {
+                Text(String(format: "♩. %.0f", dotted)).font(.callout.bold())
+            }
+        }
+        .fixedSize()
+        .help(external ? "Tempo dalla workstation" : (snap?.previewing == true ? "Tempo di ascolto del groove" : "Tempo interno · 40–240 BPM"))
+    }
+
+    private func adjust(_ step: Double) -> some View {
+        Button {
+            tempo.wrappedValue = min(240, max(40, tempo.wrappedValue + step))
+        } label: {
+            Image(systemName: step > 0 ? "plus" : "minus")
+                .font(.system(size: stage ? 18 : 13, weight: .bold))
+                .foregroundColor(.white)
+                .frame(width: stage ? 36 : 24, height: stage ? 36 : 24)
+                .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.20)))
+        }
+        .buttonStyle(.plain)
+        .disabled(step > 0 ? tempo.wrappedValue >= 240 : tempo.wrappedValue <= 40)
+        .accessibilityLabel(step > 0 ? "Aumenta di un BPM" : "Riduci di un BPM")
+    }
+}
+
 /// Barra di stato scura, sempre visibile in Preparazione e Comandi.
 struct StatusBar: View {
     @EnvironmentObject var model: AppModel
@@ -147,16 +190,12 @@ struct StatusBar: View {
     private var mainRow: some View {
         let snap = model.snapshot
         let status = snap?.status
-        return HStack(spacing: 16) {
+        return HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Circle().fill(clockColor(snap)).frame(width: 10, height: 10)
                 Text(clockText(snap)).font(.callout.weight(.semibold)).lineLimit(1).fixedSize()
             }
-            Text((snap?.tempoBPM.map { String(format: "%.1f BPM", $0) } ?? "– BPM")
-                 + (snap?.dottedQuarterBPM.map { String(format: " · ♩. %.0f", $0) } ?? ""))
-                .font(.title3.weight(.bold).monospacedDigit())
-                .lineLimit(1)
-                .fixedSize()
+            TempoControl()
             Text(barText(snap))
                 .font(.title3.weight(.bold).monospacedDigit())
                 .fixedSize()
